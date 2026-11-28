@@ -249,10 +249,7 @@ class OfflinePrayerService {
   }
 
   /// Syncs Android home-screen widget preferences and triggers a native refresh.
-  static Future<void> syncHomeWidgets({
-    PrayerTimeData? todayData,
-    bool? isArabic,
-  }) async {
+  static Future<void> syncHomeWidgets({bool? isArabic}) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final loc = PrayerPreferences(prefs).getLocation();
@@ -267,8 +264,8 @@ class OfflinePrayerService {
       final school = prefs.getInt('asr_method') ?? 0;
       final customFajr = prefs.getDouble('custom_fajr_angle') ?? 18.0;
       final customIsha = prefs.getDouble('custom_isha_angle') ?? 17.0;
-      final use24h = prefs.getBool('time_format_24h') ?? false;
-      final ar = isArabic ?? (prefs.getBool('widget_is_arabic') ?? true);
+      final use24h = prefs.getBool('use_24h_format') ?? false;
+      final ar = isArabic ?? ((prefs.getString('lang_code') ?? 'ar') == 'ar');
 
       final scheduleJson = await get30DaysScheduleJson(
         latitude: lat,
@@ -303,6 +300,7 @@ class OfflinePrayerService {
       await prefs.setDouble('widget_custom_fajr_angle', customFajr);
       await prefs.setDouble('widget_custom_isha_angle', customIsha);
       await prefs.setInt('widget_asr_method', school);
+      await prefs.setBool('widget_is_arabic', ar);
       await prefs.setBool('widget_time_format_24h', use24h);
 
       try {

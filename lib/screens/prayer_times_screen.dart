@@ -100,7 +100,6 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
       }
       unawaited(
         OfflinePrayerService.syncHomeWidgets(
-          todayData: data,
           isArabic: TranslationService.isArabic,
         ),
       );

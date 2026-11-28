@@ -5,6 +5,7 @@ extension SettingsAppearanceSection on _SettingsScreenState {
     final navigator = Navigator.of(context);
     await widget.storage.setString('lang_code', lang);
     TranslationService.setLanguage(lang);
+    unawaited(OfflinePrayerService.syncHomeWidgets(isArabic: lang == 'ar'));
     widget.onThemeChanged();
     if (mounted) {
       unawaited(

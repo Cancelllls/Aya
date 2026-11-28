@@ -412,5 +412,37 @@ void main() {
         expect(minus3Ms - baseMs, equals(-3 * 60 * 1000));
       },
     );
+
+    test(
+      'syncHomeWidgets uses app lang_code and use_24h_format rather than notification_lang',
+      () async {
+        SharedPreferences.setMockInitialValues({
+          'lang_code': 'en',
+          'notification_lang': 'ar',
+          'widget_is_arabic': true,
+          'use_24h_format': false,
+        });
+
+        await OfflinePrayerService.syncHomeWidgets();
+        final prefs = await SharedPreferences.getInstance();
+
+        expect(prefs.getBool('widget_is_arabic'), isFalse);
+        expect(prefs.getBool('widget_time_format_24h'), isFalse);
+        final fajr12h = prefs.getString('widget_prayer_fajr') ?? '';
+        expect(fajr12h, contains('AM'));
+        expect(fajr12h, isNot(contains('ص')));
+        final schedule12h = prefs.getString('widget_prayer_schedule_30d') ?? '';
+        expect(schedule12h, contains('AM'));
+        expect(schedule12h, isNot(contains('ص')));
+
+        await prefs.setBool('use_24h_format', true);
+        await OfflinePrayerService.syncHomeWidgets();
+        expect(prefs.getBool('widget_time_format_24h'), isTrue);
+        final fajr24h = prefs.getString('widget_prayer_fajr') ?? '';
+        expect(RegExp(r'^\d{2}:\d{2}$').hasMatch(fajr24h), isTrue);
+        expect(fajr24h, isNot(contains('AM')));
+        expect(fajr24h, isNot(contains('ص')));
+      },
+    );
   });
 }

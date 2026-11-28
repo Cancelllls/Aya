@@ -1290,8 +1290,7 @@ class NotificationService {
       }
       try {
         await OfflinePrayerService.syncHomeWidgets(
-          todayData: weekPrayerData.first,
-          isArabic: isNotificationArabic(storage),
+          isArabic: TranslationService.isArabic,
         );
       } catch (_) {}
     } finally {

@@ -7,6 +7,7 @@ import '../../services/storage_service.dart';
 import '../../services/backup_service.dart';
 import '../../services/translation_service.dart';
 import '../../services/api_service.dart';
+import '../../services/offline_prayer_service.dart';
 import '../../services/notification_service.dart';
 import '../../models/prayer_models.dart';
 import '../quran_download_screen.dart';
@@ -273,9 +274,9 @@ class _SettingsScreenState extends State<SettingsScreen>
       _use24hFormat = val;
     });
     await widget.storage.setBool('use_24h_format', val);
-    try {
-      await _platform.invokeMethod('updateWidget');
-    } catch (_) {}
+    await OfflinePrayerService.syncHomeWidgets(
+      isArabic: TranslationService.isArabic,
+    );
   }
 
   Future<void> _toggleSwipeSurahNavigation(bool val) async {
