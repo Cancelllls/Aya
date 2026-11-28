@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:hijri/hijri_calendar.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 import 'package:intl/intl.dart';
@@ -1532,56 +1533,87 @@ class NotificationService {
   }
 
   void _scheduleIslamicEvents(StorageService storage, DateTime now, bool isAr) {
-    if (!storage.getBool('islamic_events_enabled', defaultValue: true)) return;
+    if (!storage.getBool('islamic_events_enabled', defaultValue: true)) {
+      for (int id = 9000; id <= 9015; id++) {
+        unawaited(_notificationsPlugin.cancel(id: id));
+      }
+      return;
+    }
 
-    // Islamic events mapped to approximate Gregorian dates for 1448 AH (2026-2027)
-    // These shift ~10-11 days earlier each Gregorian year — update annually.
-    final events = <MapEntry<String, DateTime>>[
-      MapEntry(
-        isAr ? 'رأس السنة الهجرية ١٤٤٨' : 'Islamic New Year 1448',
-        DateTime(2026, 7, 26),
+    final hijriOffset = storage.getInt('hijri_day_offset', defaultValue: 0);
+    final today = DateTime(now.year, now.month, now.day);
+    final hNow = HijriCalendar.fromDate(
+      DateTime(today.year, today.month, today.day + hijriOffset),
+    );
+
+    const events = <(int m, int d, int hour, String ar, String en)>[
+      (1, 1, 9, 'رأس السنة الهجرية', 'Islamic New Year'),
+      (1, 9, 9, 'تاسوعاء', "Tasu'a"),
+      (1, 10, 9, 'يوم عاشوراء', 'Day of Ashura'),
+      (9, 1, 9, 'بداية شهر رمضان المبارك', 'Start of Ramadan'),
+      (
+        9,
+        20,
+        17,
+        'بداية العشر الأواخر من رمضان (تحري ليلة القدر)',
+        'Last 10 Nights of Ramadan (Seek Laylat al-Qadr)',
       ),
-      MapEntry(isAr ? 'عاشوراء' : 'Ashura', DateTime(2026, 8, 4)),
-      MapEntry(
-        isAr ? 'الإسراء والمعراج' : 'Isra & Miraj',
-        DateTime(2027, 1, 19),
-      ),
-      MapEntry(
-        isAr ? 'ليلة النصف من شعبان' : "Nisf Sha'ban",
-        DateTime(2027, 3, 7),
-      ),
-      MapEntry(isAr ? 'ليلة القدر' : 'Laylatul Qadr', DateTime(2027, 4, 21)),
-      MapEntry(isAr ? 'عيد الفطر' : 'Eid al-Fitr', DateTime(2027, 4, 22)),
-      MapEntry(isAr ? 'يوم عرفة' : 'Day of Arafah', DateTime(2027, 6, 26)),
-      MapEntry(isAr ? 'عيد الأضحى' : 'Eid al-Adha', DateTime(2027, 6, 27)),
+      (10, 1, 7, 'عيد الفطر المبارك', 'Eid al-Fitr'),
+      (12, 1, 9, 'بداية عشر ذي الحجة', 'First 10 Days of Dhu al-Hijjah'),
+      (12, 9, 9, 'يوم عرفة', 'Day of Arafah'),
+      (12, 10, 7, 'عيد الأضحى المبارك', 'Eid al-Adha'),
     ];
 
     int eventId = 9000;
-    for (final entry in events) {
-      if (entry.value.isBefore(now)) continue;
-      final tzEventTime = tz.TZDateTime.from(
-        DateTime(entry.value.year, entry.value.month, entry.value.day, 9, 0),
-        tz.local,
-      );
+    for (final (m, d, hour, titleAr, titleEn) in events) {
+      DateTime? targetDt;
+      for (int yearOffset = 0; yearOffset <= 1; yearOffset++) {
+        try {
+          final rawGreg = HijriCalendar().hijriToGregorian(
+            hNow.hYear + yearOffset,
+            m,
+            d,
+          );
+          final candidate = DateTime(
+            rawGreg.year,
+            rawGreg.month,
+            rawGreg.day - hijriOffset,
+            hour,
+            0,
+          );
+          if (candidate.isAfter(now)) {
+            targetDt = candidate;
+            break;
+          }
+        } catch (_) {}
+      }
+      if (targetDt == null) {
+        eventId++;
+        continue;
+      }
+
+      final tzEventTime = tz.TZDateTime.from(targetDt, tz.local);
       try {
-        _notificationsPlugin.zonedSchedule(
-          id: eventId,
-          title: entry.key,
-          body: isAr ? 'ذكرى إسلامية مباركة' : 'Blessed Islamic occasion',
-          scheduledDate: tzEventTime,
-          notificationDetails: const NotificationDetails(
-            android: AndroidNotificationDetails(
-              'islamic_events',
-              'Islamic Events',
-              channelDescription: 'Reminders for Islamic holidays and events',
-              importance: Importance.high,
-              priority: Priority.high,
-              icon: 'ic_notification',
-              color: Color(0xFF0F766E),
+        unawaited(
+          _notificationsPlugin.zonedSchedule(
+            id: eventId,
+            title: isAr ? titleAr : titleEn,
+            body: isAr ? 'ذكرى إسلامية مباركة' : 'Blessed Islamic occasion',
+            scheduledDate: tzEventTime,
+            notificationDetails: const NotificationDetails(
+              android: AndroidNotificationDetails(
+                'islamic_events',
+                'Islamic Events',
+                channelDescription: 'Reminders for Islamic holidays and events',
+                importance: Importance.high,
+                priority: Priority.high,
+                icon: 'ic_notification',
+                color: Color(0xFF0F766E),
+              ),
             ),
+            androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+            payload: 'islamic_event',
           ),
-          androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-          payload: 'islamic_event',
         );
       } catch (_) {}
       eventId++;

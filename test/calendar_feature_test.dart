@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:aya_app/screens/prayer_times_screen.dart';
 import 'package:aya_app/services/translation_service.dart';
 import 'package:hijri/hijri_calendar.dart';
 
@@ -14,24 +15,37 @@ void main() {
       expect(hStart.hMonth, isNot(equals(hEnd.hMonth)));
     });
 
+    test('sunnahHijriEvents contains strictly authentic Sunnah occasions', () {
+      final events = PrayerTimesScreen.sunnahHijriEvents;
+      expect(events.length, equals(9));
+
+      final arTitles = events.map((e) => e['ar'] as String).toList();
+      final enTitles = events.map((e) => e['en'] as String).toList();
+
+      expect(arTitles.any((t) => t.contains('الرغائب')), isFalse);
+      expect(arTitles.any((t) => t.contains('المولد')), isFalse);
+      expect(arTitles.any((t) => t.contains('الإسراء')), isFalse);
+      expect(arTitles.any((t) => t.contains('النصف من شعبان')), isFalse);
+      expect(events.any((e) => e['m'] == 9 && e['d'] == 27), isFalse);
+
+      expect(
+        arTitles,
+        contains('العشر الأواخر من رمضان (تحري ليلة القدر)'),
+      );
+      expect(
+        enTitles,
+        contains('Last 10 Nights of Ramadan (Seek Laylat al-Qadr)'),
+      );
+    });
+
     test('Upcoming holy days calculation returns sorted chronological events', () {
       final now = DateTime.now();
       final today = DateTime(now.year, now.month, now.day);
       final hNow = HijriCalendar.fromDate(today);
 
-      final holyEvents = [
-        {'m': 1, 'd': 1, 'ar': 'رأس السنة الهجرية', 'en': 'Islamic New Year', 'icon': '🌙'},
-        {'m': 7, 'd': 1, 'ar': 'أول شهر رجب', 'en': 'First Day of Rajab', 'icon': '🌙'},
-        {'m': 7, 'd': 27, 'ar': 'ليلة الإسراء والمعراج', 'en': "Isra' and Mi'raj", 'icon': '🕌'},
-        {'m': 8, 'd': 15, 'ar': 'ليلة النصف من شعبان', 'en': "Mid-Sha'ban", 'icon': '🌕'},
-        {'m': 9, 'd': 1, 'ar': 'بداية شهر رمضان المبارك', 'en': 'Start of Ramadan', 'icon': '🌙'},
-        {'m': 10, 'd': 1, 'ar': 'عيد الفطر المبارك', 'en': 'Eid al-Fitr', 'icon': '✨'},
-        {'m': 12, 'd': 10, 'ar': 'عيد الأضحى المبارك', 'en': 'Eid al-Adha', 'icon': '🕌'},
-      ];
-
       final upcoming = <Map<String, dynamic>>[];
 
-      for (final ev in holyEvents) {
+      for (final ev in PrayerTimesScreen.sunnahHijriEvents) {
         final m = ev['m'] as int;
         final d = ev['d'] as int;
 

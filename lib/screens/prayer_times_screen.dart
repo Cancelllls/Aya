@@ -17,6 +17,61 @@ class PrayerTimesScreen extends StatefulWidget {
   final StorageService storage;
   final int initialSubTab;
 
+  /// Strictly authentic Sunnah occasions shown in the Hijri calendar and event list.
+  static const List<Map<String, Object>> sunnahHijriEvents = [
+    {
+      'm': 1,
+      'd': 1,
+      'ar': 'رأس السنة الهجرية',
+      'en': 'Islamic New Year',
+      'icon': '🌙',
+    },
+    {'m': 1, 'd': 9, 'ar': 'تاسوعاء', 'en': "Tasu'a", 'icon': '🕌'},
+    {
+      'm': 1,
+      'd': 10,
+      'ar': 'يوم عاشوراء',
+      'en': 'Day of Ashura',
+      'icon': '🕌',
+    },
+    {
+      'm': 9,
+      'd': 1,
+      'ar': 'بداية شهر رمضان المبارك',
+      'en': 'Start of Ramadan',
+      'icon': '🌙',
+    },
+    {
+      'm': 9,
+      'd': 21,
+      'ar': 'العشر الأواخر من رمضان (تحري ليلة القدر)',
+      'en': 'Last 10 Nights of Ramadan (Seek Laylat al-Qadr)',
+      'icon': '🤲',
+    },
+    {
+      'm': 10,
+      'd': 1,
+      'ar': 'عيد الفطر المبارك',
+      'en': 'Eid al-Fitr',
+      'icon': '✨',
+    },
+    {
+      'm': 12,
+      'd': 1,
+      'ar': 'بداية عشر ذي الحجة',
+      'en': 'First 10 Days of Dhu al-Hijjah',
+      'icon': '🌙',
+    },
+    {'m': 12, 'd': 9, 'ar': 'يوم عرفة', 'en': 'Day of Arafah', 'icon': '🤲'},
+    {
+      'm': 12,
+      'd': 10,
+      'ar': 'عيد الأضحى المبارك',
+      'en': 'Eid al-Adha',
+      'icon': '🕌',
+    },
+  ];
+
   const PrayerTimesScreen({
     super.key,
     required this.storage,
@@ -205,45 +260,16 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
       final hYear = hijri['year'] ?? '';
       final gregDateStr = day['date']['gregorian']['date'] as String;
 
-      String? eventNameAr;
-      String? eventNameEn;
-
-      if (hMonth == 1 && hDay == 1) {
-        eventNameAr = "رأس السنة الهجرية";
-        eventNameEn = "Islamic New Year";
-      } else if (hMonth == 1 && hDay == 10) {
-        eventNameAr = "يوم عاشوراء";
-        eventNameEn = "Day of Ashura";
-      } else if (hMonth == 3 && hDay == 12) {
-        eventNameAr = "المولد النبوي الشريف";
-        eventNameEn = "Mawlid al-Nabi";
-      } else if (hMonth == 7 && hDay == 27) {
-        eventNameAr = "ليلة الإسراء والمعراج";
-        eventNameEn = "Isra' and Mi'raj";
-      } else if (hMonth == 8 && hDay == 15) {
-        eventNameAr = "ليلة النصف من شعبان";
-        eventNameEn = "Mid-Sha'ban";
-      } else if (hMonth == 9 && hDay == 1) {
-        eventNameAr = "بداية شهر رمضان المبارك";
-        eventNameEn = "Start of Ramadan";
-      } else if (hMonth == 10 && hDay == 1) {
-        eventNameAr = "عيد الفطر السعيد";
-        eventNameEn = "Eid al-Fitr";
-      } else if (hMonth == 12 && hDay == 9) {
-        eventNameAr = "يوم عرفة";
-        eventNameEn = "Day of Arafah";
-      } else if (hMonth == 12 && hDay == 10) {
-        eventNameAr = "عيد الأضحى المبارك";
-        eventNameEn = "Eid al-Adha";
-      }
-
-      if (eventNameAr != null) {
-        events.add({
-          'hijriDate': "$hDay $hMonthAr $hYear",
-          'title': TranslationService.isArabic ? eventNameAr : eventNameEn,
-          'gregDate': gregDateStr,
-          'key': "${hMonth}_$hDay",
-        });
+      for (final ev in PrayerTimesScreen.sunnahHijriEvents) {
+        if (ev['m'] == hMonth && ev['d'] == hDay) {
+          events.add({
+            'hijriDate': "$hDay $hMonthAr $hYear",
+            'title': TranslationService.isArabic ? ev['ar'] : ev['en'],
+            'gregDate': gregDateStr,
+            'key': "${hMonth}_$hDay",
+          });
+          break;
+        }
       }
     }
     return events;
@@ -902,8 +928,9 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
     if (days == 0) return isArabic ? 'اليوم' : 'Today';
     if (days == 1) return isArabic ? 'غداً' : 'Tomorrow';
     if (days == 2) return isArabic ? 'بعد يومين' : 'in 2 days';
-    if (days > 2 && days <= 10)
+    if (days > 2 && days <= 10) {
       return isArabic ? 'بعد $days أيام' : 'in $days days';
+    }
     if (days > 10) return isArabic ? 'بعد $days يوم' : 'in $days days';
     return isArabic ? 'انتهت' : 'Passed';
   }
@@ -911,108 +938,18 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
   List<Map<String, dynamic>> _getUpcomingHolyDays() {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
-    final hNow = HijriCalendar.fromDate(today);
-
-    final holyEvents = [
-      {
-        'm': 1,
-        'd': 1,
-        'ar': 'رأس السنة الهجرية',
-        'en': 'Islamic New Year',
-        'icon': '🌙',
-      },
-      {'m': 1, 'd': 9, 'ar': 'تاسوعاء', 'en': "Tasu'a", 'icon': '🕌'},
-      {
-        'm': 1,
-        'd': 10,
-        'ar': 'يوم عاشوراء',
-        'en': 'Day of Ashura',
-        'icon': '🕌',
-      },
-      {
-        'm': 3,
-        'd': 12,
-        'ar': 'المولد النبوي الشريف',
-        'en': 'Mawlid al-Nabi',
-        'icon': '🕌',
-      },
-      {
-        'm': 7,
-        'd': 1,
-        'ar': 'أول شهر رجب',
-        'en': 'First Day of Rajab',
-        'icon': '🌙',
-      },
-      {
-        'm': 7,
-        'd': 2,
-        'ar': 'ليلة الرغائب',
-        'en': 'Laylat al-Raghaib',
-        'icon': '🤲',
-      },
-      {
-        'm': 7,
-        'd': 27,
-        'ar': 'ليلة الإسراء والمعراج',
-        'en': "Isra' and Mi'raj",
-        'icon': '🕌',
-      },
-      {
-        'm': 8,
-        'd': 1,
-        'ar': 'أول شهر شعبان',
-        'en': "First Day of Sha'ban",
-        'icon': '🌙',
-      },
-      {
-        'm': 8,
-        'd': 15,
-        'ar': 'ليلة النصف من شعبان',
-        'en': "Mid-Sha'ban",
-        'icon': '🌕',
-      },
-      {
-        'm': 9,
-        'd': 1,
-        'ar': 'بداية شهر رمضان المبارك',
-        'en': 'Start of Ramadan',
-        'icon': '🌙',
-      },
-      {
-        'm': 9,
-        'd': 27,
-        'ar': 'ليلة القدر (المتحراة)',
-        'en': 'Laylat al-Qadr',
-        'icon': '🤲',
-      },
-      {
-        'm': 10,
-        'd': 1,
-        'ar': 'عيد الفطر المبارك',
-        'en': 'Eid al-Fitr',
-        'icon': '✨',
-      },
-      {
-        'm': 12,
-        'd': 1,
-        'ar': 'أول ذي الحجة (العشر الأوائل)',
-        'en': 'First Day of Dhu al-Hijjah',
-        'icon': '🌙',
-      },
-      {'m': 12, 'd': 9, 'ar': 'يوم عرفة', 'en': 'Day of Arafah', 'icon': '🤲'},
-      {
-        'm': 12,
-        'd': 10,
-        'ar': 'عيد الأضحى المبارك',
-        'en': 'Eid al-Adha',
-        'icon': '🕌',
-      },
-    ];
+    final hijriOffset = widget.storage.getInt(
+      'hijri_day_offset',
+      defaultValue: 0,
+    );
+    final hNow = HijriCalendar.fromDate(
+      DateTime(today.year, today.month, today.day + hijriOffset),
+    );
 
     final upcoming = <Map<String, dynamic>>[];
     final isArabic = TranslationService.isArabic;
 
-    for (final ev in holyEvents) {
+    for (final ev in PrayerTimesScreen.sunnahHijriEvents) {
       final m = ev['m'] as int;
       final d = ev['d'] as int;
 
@@ -1022,7 +959,12 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
       for (int yearOffset = 0; yearOffset <= 1; yearOffset++) {
         final candidateHYear = hNow.hYear + yearOffset;
         final hCal = HijriCalendar();
-        final candidateDate = hCal.hijriToGregorian(candidateHYear, m, d);
+        final rawCandidate = hCal.hijriToGregorian(candidateHYear, m, d);
+        final candidateDate = DateTime(
+          rawCandidate.year,
+          rawCandidate.month,
+          rawCandidate.day - hijriOffset,
+        );
         if (!candidateDate.isBefore(today)) {
           gregDate = candidateDate;
           targetHYear = candidateHYear;
