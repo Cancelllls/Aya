@@ -410,6 +410,14 @@ class AudioManager {
         unawaited(AudioCacheService.instance.cacheStreamUrl(url, ayahCacheKey));
       }
     } catch (_) {
+      if (await QuranDownloadService.instance.isSurahDownloaded(
+        _surahNum,
+        reciter,
+      )) {
+        _isPerAyahSequenceMode = false;
+        playSurahWithSync(_surahNum, _surahName);
+        return;
+      }
       _isPerAyahSequenceMode = false;
       stop();
     }
@@ -439,8 +447,16 @@ class AudioManager {
     final reciter = _activeReciterId;
 
     isTimestampSyncMode = QdcAudioService.getQdcReciterId(reciter) != null;
+    final isOffline =
+        index == 0 &&
+        await QuranDownloadService.instance.isSurahDownloaded(
+          surahNum,
+          reciter,
+        );
 
-    if (!isTimestampSyncMode && !reciter.startsWith('mp3quran_server_')) {
+    if (!isOffline &&
+        !isTimestampSyncMode &&
+        !reciter.startsWith('mp3quran_server_')) {
       _isPerAyahSequenceMode = true;
       _playNextAyahInSequence();
     } else {
@@ -558,8 +574,14 @@ class AudioManager {
     final reciter = _activeReciterId;
 
     isTimestampSyncMode = QdcAudioService.getQdcReciterId(reciter) != null;
+    final isOffline = await QuranDownloadService.instance.isSurahDownloaded(
+      surahNum,
+      reciter,
+    );
 
-    if (!isTimestampSyncMode && !reciter.startsWith('mp3quran_server_')) {
+    if (!isOffline &&
+        !isTimestampSyncMode &&
+        !reciter.startsWith('mp3quran_server_')) {
       _surahNum = surahNum;
       _surahName = surahName;
       _isPerAyahSequenceMode = true;

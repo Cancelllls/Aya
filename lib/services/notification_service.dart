@@ -462,20 +462,15 @@ class NotificationService {
         return;
       }
 
-      // Cancel all existing prayer notifications
-      final List<Future<void>> cancelFutures = [];
-      for (int i = 1; i <= 70; i++) {
-        cancelFutures.add(_notificationsPlugin.cancel(id: i));
-        cancelFutures.add(_notificationsPlugin.cancel(id: i + 2000));
-        cancelFutures.add(_notificationsPlugin.cancel(id: i + 2500));
-        cancelFutures.add(_notificationsPlugin.cancel(id: i + 2800));
-        cancelFutures.add(_notificationsPlugin.cancel(id: i + 4000));
-        cancelFutures.add(_notificationsPlugin.cancel(id: i + 5000));
-        cancelFutures.add(_notificationsPlugin.cancel(id: i + 6000));
-        cancelFutures.add(_notificationsPlugin.cancel(id: i + 7000));
-        cancelFutures.add(_notificationsPlugin.cancel(id: i + 8000));
-      }
-      await Future.wait(cancelFutures);
+      // Cancel pending prayer notifications while preserving daily reminder IDs (3000..3010)
+      try {
+        final pending = await _notificationsPlugin.pendingNotificationRequests();
+        await Future.wait(
+          pending
+              .where((r) => r.id < 3000 || r.id > 3010)
+              .map((r) => _notificationsPlugin.cancel(id: r.id)),
+        );
+      } catch (_) {}
       try {
         await AdhanNativeController.instance.cancelAllAlarms();
       } catch (_) {}

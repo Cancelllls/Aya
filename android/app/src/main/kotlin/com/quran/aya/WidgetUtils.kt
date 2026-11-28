@@ -438,7 +438,7 @@ object WidgetUtils {
         }
 
         val rawMethod = getSafeInt(prefs, "widget_calc_method", 0)
-        val method = if (rawMethod == 0) resolveAutoMethod(lat, lng) else rawMethod
+        val method = if (rawMethod == 0) 5 else rawMethod
         val madhab = getSafeInt(prefs, "widget_asr_method", 0)
         val use24h = getSafeBoolean(prefs, "widget_time_format_24h", false)
         val customFajr = getSafeDouble(prefs, "widget_custom_fajr_angle", 18.0)
@@ -469,30 +469,6 @@ object WidgetUtils {
         }
 
         return null
-    }
-
-    private fun resolveAutoMethod(lat: Double, lng: Double): Int {
-        if ((lat in 22.0..31.7 && lng in 24.7..34.25) ||
-            (lat in 27.5..31.35 && lng > 34.25 && lng <= 34.95) ||
-            (lat >= 22.0 && lat < 27.5 && lng > 34.25 && lng <= 36.9)
-        ) {
-            return 5 // Egypt
-        }
-        return when {
-            lat in 24.4..26.2 && lng in 50.7..51.7 -> 10 // Qatar
-            lat in 22.6..26.1 && lng in 51.5..56.4 -> 16 // UAE
-            lat in 28.5..30.1 && lng in 46.5..48.5 -> 9 // Kuwait
-            lat in 29.1..37.4 && lng in 38.8..48.6 -> 6 // Iraq
-            lat in 16.3..32.2 && lng in 34.5..55.7 -> 4 // Saudi Arabia
-            lat in 35.8..42.1 && lng in 25.6..44.8 -> 13 // Turkey
-            lat in 25.0..39.8 && lng in 44.0..63.3 -> 7 // Iran
-            lat in 8.0..37.1 && lng in 60.8..92.7 -> 1 // Karachi / South Asia
-            lat in 1.15..1.48 && lng in 103.6..104.1 -> 11 // Singapore
-            lat in 41.3..51.1 && lng in -5.2..9.6 -> 12 // France
-            lat in 41.2..82.0 && lng in 27.0..180.0 -> 14 // Russia
-            lat in 24.0..72.0 && lng in -168.0..-52.0 -> 2 // North America
-            else -> 3 // MWL
-        }
     }
 
     private fun computeSolarPrayersForDay(

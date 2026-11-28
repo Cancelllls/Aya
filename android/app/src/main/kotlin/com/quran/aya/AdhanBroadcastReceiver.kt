@@ -41,9 +41,10 @@ class AdhanBroadcastReceiver : BroadcastReceiver(), SensorEventListener {
         val isAr = when (notifLang) {
             "ar" -> true
             "en" -> false
-            else -> {
-                val langCode = prefs.getString("flutter.lang_code", "ar") ?: "ar"
-                langCode == "ar" || prefs.getBoolean("flutter.widget_is_arabic", true)
+            else -> if (prefs.contains("flutter.lang_code")) {
+                prefs.getString("flutter.lang_code", "ar") == "ar"
+            } else {
+                prefs.getBoolean("flutter.widget_is_arabic", true)
             }
         }
 
@@ -86,6 +87,20 @@ class AdhanBroadcastReceiver : BroadcastReceiver(), SensorEventListener {
         val channelId = "adhan_alert_v5"
         val notifManager = NotificationManagerCompat.from(context)
 
+        // Ensure notification channel exists before Missed Prayer check or main notification
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                channelId, "Adhan Alert",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "Adhan playback notification"
+                setSound(null, null)
+                enableVibration(false)
+                setShowBadge(false)
+            }
+            notifManager.createNotificationChannel(channel)
+        }
+
         // ── Missed Prayer Check (If delayed by >5 minutes in deep sleep) ─────
         val now = System.currentTimeMillis()
         if (scheduledTimestamp > 0 && now - scheduledTimestamp > 5 * 60 * 1000) {
@@ -109,20 +124,6 @@ class AdhanBroadcastReceiver : BroadcastReceiver(), SensorEventListener {
             "Aya:AdhanWakeLock"
         )
         wakeLock.acquire(10 * 60 * 1000L)
-
-        // ── Notification card (silent — no sound, no vibration) ─
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                channelId, "Adhan Alert",
-                NotificationManager.IMPORTANCE_HIGH
-            ).apply {
-                description = "Adhan playback notification"
-                setSound(null, null)
-                enableVibration(false)
-                setShowBadge(false)
-            }
-            notifManager.createNotificationChannel(channel)
-        }
 
         val tapIntent = context.packageManager
             .getLaunchIntentForPackage(context.packageName)

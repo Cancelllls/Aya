@@ -105,8 +105,32 @@ class QuranDownloadService extends ChangeNotifier {
   Map<int, SurahDownloadState> get downloadStates => _downloadStates;
 
   Future<void> initStates(String reciter) async {
+    final existingNames = <String>{};
+    int mp3Count = 0;
+    try {
+      final dir = await getApplicationDocumentsDirectory();
+      final safeDir = safeReciterDir(reciter);
+      final dirs = <Directory>[Directory('${dir.path}/quran_audio/$safeDir')];
+      if (safeDir != reciter) {
+        dirs.add(Directory('${dir.path}/quran_audio/$reciter'));
+      }
+      for (final d in dirs) {
+        if (!await d.exists()) continue;
+        await for (final entity in d.list(followLinks: false)) {
+          if (entity is File) {
+            final name = entity.uri.pathSegments.last;
+            if (name.endsWith('.mp3')) {
+              if (existingNames.add(name)) mp3Count++;
+            }
+          }
+        }
+      }
+    } catch (_) {}
+
+    final isQdc = QdcAudioService.getQdcReciterId(reciter) != null;
     for (int i = 1; i <= 114; i++) {
-      final downloaded = await isSurahDownloaded(i, reciter);
+      final expectedName = isQdc ? 'surah_${i}_qdc_v2.mp3' : 'surah_$i.mp3';
+      final downloaded = existingNames.contains(expectedName);
       _downloadStates[i] = SurahDownloadState(
         surahNum: i,
         status: downloaded
@@ -115,6 +139,7 @@ class QuranDownloadService extends ChangeNotifier {
         progress: downloaded ? 1.0 : 0.0,
       );
     }
+    _countCache[reciter] = mp3Count > 114 ? 114 : mp3Count;
     notifyListeners();
   }
 

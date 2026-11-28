@@ -27,9 +27,10 @@ class PreAdhanBroadcastReceiver : BroadcastReceiver() {
         val isAr = when (notifLang) {
             "ar" -> true
             "en" -> false
-            else -> {
-                val langCode = prefs.getString("flutter.lang_code", "ar") ?: "ar"
-                langCode == "ar" || prefs.getBoolean("flutter.widget_is_arabic", true)
+            else -> if (prefs.contains("flutter.lang_code")) {
+                prefs.getString("flutter.lang_code", "ar") == "ar"
+            } else {
+                prefs.getBoolean("flutter.widget_is_arabic", true)
             }
         }
 
@@ -106,7 +107,7 @@ class PreAdhanBroadcastReceiver : BroadcastReceiver() {
                 } else {
                     setSound(null, null)
                 }
-                enableVibration(alertMode != "silent")
+                enableVibration(effectiveAlertMode != "silent")
             }
             notifManager.createNotificationChannel(channel)
         }
@@ -183,7 +184,7 @@ class PreAdhanBroadcastReceiver : BroadcastReceiver() {
 
         notifManager.notify(alarmId, notifBuilder.build())
 
-        if (alertMode == "sound" || alertMode == "real_reciter") {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O && isSound) {
             try {
                 if (soundRawName != null) {
                     val soundResId = context.resources.getIdentifier(soundRawName, "raw", context.packageName)
@@ -196,7 +197,7 @@ class PreAdhanBroadcastReceiver : BroadcastReceiver() {
             } catch (_: Exception) {}
         }
 
-        if (alertMode != "silent") {
+        if (effectiveAlertMode != "silent") {
             try {
                 val vibrator = context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
                 if (vibrator.hasVibrator()) {

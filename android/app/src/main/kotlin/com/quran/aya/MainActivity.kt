@@ -344,26 +344,20 @@ class MainActivity : FlutterActivity() {
 
         saveAlarmInfo(id, timestamp, "", prayerName, alertMode != "silent", isPreAdhan = true, minutesBefore = minutesBefore, alertMode = alertMode)
 
-        val showIntent = PendingIntent.getActivity(
-            this,
-            id + 50000,
-            Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK
-            },
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                val clockInfo = AlarmManager.AlarmClockInfo(timestamp, showIntent)
-                alarmManager.setAlarmClock(clockInfo, pendingIntent)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                alarmManager.setExactAndAllowWhileIdle(
+                    AlarmManager.RTC_WAKEUP, timestamp, pendingIntent
+                )
             } else {
                 alarmManager.setExact(AlarmManager.RTC_WAKEUP, timestamp, pendingIntent)
             }
-        } catch (e: SecurityException) {
-            alarmManager.setExactAndAllowWhileIdle(
-                AlarmManager.RTC_WAKEUP, timestamp, pendingIntent
-            )
+        } catch (_: SecurityException) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                alarmManager.setAndAllowWhileIdle(
+                    AlarmManager.RTC_WAKEUP, timestamp, pendingIntent
+                )
+            }
         }
     }
 

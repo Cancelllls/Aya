@@ -42,6 +42,17 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
   bool _isCalendarLoading = false;
   DateTime _selectedCalendarDay = DateTime.now();
   bool _showRawPrayerTable = false;
+  String _offsetsKey = '';
+  bool _use24h = false;
+
+  String _readOffsetsKey() => [
+    'fajr',
+    'sunrise',
+    'dhuhr',
+    'asr',
+    'maghrib',
+    'isha',
+  ].map((p) => widget.storage.getInt('${p}_offset', defaultValue: 0)).join(':');
 
   @override
   void initState() {
@@ -57,12 +68,16 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
       'custom_isha_angle',
       defaultValue: 17.0,
     );
+    _offsetsKey = _readOffsetsKey();
+    _use24h = widget.storage.getBool('use_24h_format', defaultValue: false);
     _calendarMonth = DateTime.now().month;
     _calendarYear = DateTime.now().year;
     _loadPrayerTimes();
   }
 
   Future<void> _loadPrayerTimes() async {
+    _offsetsKey = _readOffsetsKey();
+    _use24h = widget.storage.getBool('use_24h_format', defaultValue: false);
     setState(() => _isLoading = true);
     try {
       final loc = widget.storage.getLocation();
@@ -381,17 +396,29 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
       'custom_isha_angle',
       defaultValue: 17.0,
     );
+    final newOffsets = _readOffsetsKey();
+    final newUse24h = widget.storage.getBool(
+      'use_24h_format',
+      defaultValue: false,
+    );
     if (newCalc != _calcMethod ||
         newAsr != _asrMethod ||
         newFajr != _customFajr ||
-        newIsha != _customIsha) {
+        newIsha != _customIsha ||
+        newOffsets != _offsetsKey) {
       setState(() {
         _calcMethod = newCalc;
         _asrMethod = newAsr;
         _customFajr = newFajr;
         _customIsha = newIsha;
+        _offsetsKey = newOffsets;
+        _use24h = newUse24h;
       });
       _loadPrayerTimes();
+    } else if (newUse24h != _use24h) {
+      setState(() {
+        _use24h = newUse24h;
+      });
     }
   }
 

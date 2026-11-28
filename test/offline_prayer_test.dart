@@ -343,7 +343,15 @@ void main() {
           5,
         );
         expect(prayerPrefs.determineSmartCalculationMethod('القاهره', ''), 5);
-        expect(prayerPrefs.determineSmartCalculationMethod('المنصورة', ''), 5);
+        expect(
+          prayerPrefs.determineSmartCalculationMethod(
+            'المنصورة',
+            'مصر',
+            latitude: 31.0409,
+            longitude: 31.3785,
+          ),
+          5,
+        );
       },
     );
 

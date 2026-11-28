@@ -67,53 +67,7 @@ class PrayerPreferences {
         loc.contains('cairo') ||
         loc.contains('القاهره') ||
         loc.contains('alexandria') ||
-        loc.contains('الاسكندريه') ||
-        loc.contains('giza') ||
-        loc.contains('الجيزه') ||
-        loc.contains('mansoura') ||
-        loc.contains('المنصوره') ||
-        loc.contains('tanta') ||
-        loc.contains('طنطا') ||
-        loc.contains('zagazig') ||
-        loc.contains('الزقازيق') ||
-        loc.contains('ismailia') ||
-        loc.contains('الاسماعيليه') ||
-        loc.contains('suez') ||
-        loc.contains('السويس') ||
-        loc.contains('port said') ||
-        loc.contains('بورسعيد') ||
-        loc.contains('luxor') ||
-        loc.contains('الاقصر') ||
-        loc.contains('aswan') ||
-        loc.contains('اسوان') ||
-        loc.contains('asyut') ||
-        loc.contains('assiut') ||
-        loc.contains('اسيوط') ||
-        loc.contains('sohag') ||
-        loc.contains('سوهاج') ||
-        loc.contains('minya') ||
-        loc.contains('المنيا') ||
-        loc.contains('beni suef') ||
-        loc.contains('بني سويف') ||
-        loc.contains('faiyum') ||
-        loc.contains('fayoum') ||
-        loc.contains('الفيوم') ||
-        loc.contains('damietta') ||
-        loc.contains('دمياط') ||
-        loc.contains('damanhur') ||
-        loc.contains('دمنهور') ||
-        loc.contains('qena') ||
-        loc.contains('قنا') ||
-        loc.contains('hurghada') ||
-        loc.contains('الغردقه') ||
-        loc.contains('sharm') ||
-        loc.contains('شرم') ||
-        loc.contains('matrouh') ||
-        loc.contains('مطروح') ||
-        loc.contains('sinai') ||
-        loc.contains('سيناء') ||
-        loc.contains('banha') ||
-        loc.contains('بنها')) {
+        loc.contains('الاسكندريه')) {
       return 5; // Egypt (Egyptian General Authority of Survey)
     } else if (loc.contains('saudi') ||
         loc.contains('سعوديه') ||

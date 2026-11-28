@@ -86,7 +86,6 @@ class _MainScaffoldState extends State<MainScaffold>
           }
         });
 
-    _rescheduleAllAlarms();
     _fetchLocationOnOpen();
   }
 
@@ -98,24 +97,29 @@ class _MainScaffoldState extends State<MainScaffold>
       if (permission == LocationPermission.always ||
           permission == LocationPermission.whileInUse) {
         Position? position = await ApiService.getBestLocation();
-        double lat;
-        double lon;
-        String city;
-        String country;
+        if (position == null) return;
 
-        if (position != null) {
-          lat = position.latitude;
-          lon = position.longitude;
-          final address = await ApiService.reverseGeocode(lat, lon);
-          city =
-              address['city'] ??
-              (TranslationService.isArabic ? 'موقعي' : 'My Location');
-          country = address['country'] ?? 'GPS';
-        } else {
-          throw Exception('GPS position unavailable');
+        final lat = position.latitude;
+        final lon = position.longitude;
+        final prevLoc = widget.storage.getLocation();
+        final prevLat = (prevLoc['latitude'] as num?)?.toDouble();
+        final prevLon = (prevLoc['longitude'] as num?)?.toDouble();
+        if (prevLoc['source'] != 'default' &&
+            prevLat != null &&
+            prevLon != null &&
+            (lat - prevLat).abs() < 0.01 &&
+            (lon - prevLon).abs() < 0.01) {
+          return;
         }
 
+        final address = await ApiService.reverseGeocode(lat, lon);
+        final city =
+            address['city'] ??
+            (TranslationService.isArabic ? 'موقعي' : 'My Location');
+        final country = address['country'] ?? 'GPS';
+
         await widget.storage.setLocation(city, country, lat, lon, 'gps');
+        if (mounted) setState(() {});
         final method = widget.storage.getInt('calc_method', defaultValue: 0);
         final school = widget.storage.getInt('asr_method', defaultValue: 0);
         final prayerData = await ApiService.fetchPrayerTimes(
@@ -393,8 +397,8 @@ class _MainScaffoldState extends State<MainScaffold>
             ),
             IconButton(
               icon: const Icon(Icons.settings),
-              onPressed: () {
-                Navigator.push(
+              onPressed: () async {
+                await Navigator.push(
                   context,
                   MaterialPageRoute(
                     builder: (context) => SettingsScreen(
@@ -403,6 +407,7 @@ class _MainScaffoldState extends State<MainScaffold>
                     ),
                   ),
                 );
+                if (mounted) setState(() {});
               },
             ),
           ],

@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import '../models/prayer_models.dart';
 import '../services/api_service.dart';
 import '../services/storage_service.dart';
@@ -42,15 +41,33 @@ class _DashboardScreenState extends State<DashboardScreen>
   bool _isLoading = true;
   bool _hasError = false;
   String _nextPrayerName = '-';
-  Duration _nextPrayerCountdown = Duration.zero;
+  final ValueNotifier<Duration> _nextPrayerCountdown = ValueNotifier(
+    Duration.zero,
+  );
   DateTime? _nextPrayerTime;
+  String? _tomorrowFajr;
   Timer? _timer;
   Map<String, dynamic>? _lastLoadedLocation;
   int? _lastLoadedCalcMethod;
   int? _lastLoadedAsrMethod;
   double? _lastLoadedFajrAngle;
   double? _lastLoadedIshaAngle;
+  String? _lastLoadedOffsets;
+  late Future<List<Map<String, dynamic>>> _bookmarksFuture;
   late PredefinedVerse _randomVerse;
+
+  String _readOffsetsKey() => [
+    'fajr',
+    'sunrise',
+    'dhuhr',
+    'asr',
+    'maghrib',
+    'isha',
+  ].map((p) => widget.storage.getInt('${p}_offset', defaultValue: 0)).join(':');
+
+  void _refreshBookmarks() {
+    _bookmarksFuture = widget.storage.getBookmarks();
+  }
 
   static const List<Map<String, String>> _versePresets = [
     {
@@ -125,6 +142,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     final randIndex =
         (DateTime.now().microsecondsSinceEpoch) % QuranVersesData.verses.length;
     _randomVerse = QuranVersesData.verses[randIndex];
+    _refreshBookmarks();
     _loadPrayerTimes();
     _startCountdownTimer();
   }
@@ -132,6 +150,7 @@ class _DashboardScreenState extends State<DashboardScreen>
   @override
   void didUpdateWidget(covariant DashboardScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    _refreshBookmarks();
     final location = widget.storage.getLocation();
     final method = widget.storage.getInt('calc_method', defaultValue: 0);
     final school = widget.storage.getInt('asr_method', defaultValue: 0);
@@ -143,6 +162,7 @@ class _DashboardScreenState extends State<DashboardScreen>
       'custom_isha_angle',
       defaultValue: 17.0,
     );
+    final offsetsKey = _readOffsetsKey();
 
     if (_lastLoadedLocation == null ||
         _lastLoadedLocation!['latitude'] != location['latitude'] ||
@@ -151,7 +171,8 @@ class _DashboardScreenState extends State<DashboardScreen>
         _lastLoadedCalcMethod != method ||
         _lastLoadedAsrMethod != school ||
         _lastLoadedFajrAngle != fajrAngle ||
-        _lastLoadedIshaAngle != ishaAngle) {
+        _lastLoadedIshaAngle != ishaAngle ||
+        _lastLoadedOffsets != offsetsKey) {
       _loadPrayerTimes();
     }
   }
@@ -160,12 +181,14 @@ class _DashboardScreenState extends State<DashboardScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
+    _nextPrayerCountdown.dispose();
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      _refreshBookmarks();
       if (_prayerData != null) {
         _calculateNextPrayer();
         _startCountdownTimer();
@@ -231,23 +254,39 @@ class _DashboardScreenState extends State<DashboardScreen>
       _lastLoadedAsrMethod = school;
       _lastLoadedFajrAngle = fajrAngle;
       _lastLoadedIshaAngle = ishaAngle;
+      _lastLoadedOffsets = _readOffsetsKey();
 
+      final lat = (loc['latitude'] as num?)?.toDouble() ?? 30.0444;
+      final lng = (loc['longitude'] as num?)?.toDouble() ?? 31.2357;
       PrayerTimeData data = await ApiService.fetchPrayerTimes(
-        latitude: loc['latitude'] ?? 30.0444,
-        longitude: loc['longitude'] ?? 31.2357,
+        latitude: lat,
+        longitude: lng,
         method: method,
         school: school,
         customFajr: fajrAngle,
         customIsha: ishaAngle,
       );
+      try {
+        final now = DateTime.now();
+        final tData = await OfflinePrayerService.getPrayerTimes(
+          latitude: lat,
+          longitude: lng,
+          method: method,
+          school: school,
+          date: DateTime(now.year, now.month, now.day + 1),
+          customFajr: fajrAngle,
+          customIsha: ishaAngle,
+        );
+        _tomorrowFajr = tData.fajr;
+      } catch (_) {}
 
       setState(() {
         _prayerData = data;
         _isLoading = false;
       });
-      await NotificationService().schedulePrayerAlarms(data, widget.storage);
       _calculateNextPrayer();
       await _updateWidgetPreferences();
+      await NotificationService().schedulePrayerAlarms(data, widget.storage);
     } catch (e) {
       if (mounted) {
         setState(() {
@@ -279,9 +318,7 @@ class _DashboardScreenState extends State<DashboardScreen>
             _calculateNextPrayer();
             _updateWidgetPreferences();
           } else {
-            setState(() {
-              _nextPrayerCountdown = diff;
-            });
+            _nextPrayerCountdown.value = diff;
             // Update widget preferences once per minute on minute boundary (second == 0)
             if (now.second == 0) {
               _updateWidgetPreferences();
@@ -332,20 +369,21 @@ class _DashboardScreenState extends State<DashboardScreen>
     }
 
     if (nextPrayerTime == null) {
-      final tomorrowStr = now
-          .add(const Duration(days: 1))
-          .toIso8601String()
-          .substring(0, 10);
-      final cleanFajr = prayers['Fajr']!.split(' ')[0];
-      nextPrayerTime = DateTime.parse("${tomorrowStr}T$cleanFajr:00");
+      final cleanFajr = (_tomorrowFajr ?? prayers['Fajr']!).split(' ')[0];
+      final parts = cleanFajr.split(':');
+      final fh = int.tryParse(parts[0]) ?? 5;
+      final fm = int.tryParse(parts.length > 1 ? parts[1] : '') ?? 0;
+      nextPrayerTime = DateTime(now.year, now.month, now.day + 1, fh, fm);
       nextPrayerName = 'Fajr';
     }
 
-    setState(() {
-      _nextPrayerName = nextPrayerName;
-      _nextPrayerCountdown = nextPrayerTime!.difference(now);
-      _nextPrayerTime = nextPrayerTime;
-    });
+    _nextPrayerCountdown.value = nextPrayerTime.difference(now);
+    if (_nextPrayerName != nextPrayerName || _nextPrayerTime != nextPrayerTime) {
+      setState(() {
+        _nextPrayerName = nextPrayerName;
+        _nextPrayerTime = nextPrayerTime;
+      });
+    }
   }
 
   String _formatWidgetNextDisplay(Duration duration) {
@@ -359,14 +397,6 @@ class _DashboardScreenState extends State<DashboardScreen>
       final mins = duration.inMinutes;
       return TranslationService.isArabic ? "بعد $minsد" : "in ${mins}m";
     }
-  }
-
-  DateTime _parsePrayerToday(DateTime now, String timeStr) {
-    final year = now.year;
-    final month = _pad(now.month);
-    final day = _pad(now.day);
-    final cleanTime = timeStr.trim().padLeft(5, '0');
-    return DateTime.parse("$year-$month-${day}T$cleanTime:00");
   }
 
   Future<void> _updateWidgetPreferences() async {
@@ -560,66 +590,8 @@ class _DashboardScreenState extends State<DashboardScreen>
       asmaPresets[asmaIdx]['meaning']!,
     );
 
-    final nextDisplay = _formatWidgetNextDisplay(_nextPrayerCountdown);
+    final nextDisplay = _formatWidgetNextDisplay(_nextPrayerCountdown.value);
     final lastDisplay = prefs.getString('widget_widget_next_display');
-
-    // Save prayer epochs for native widget auto-advance
-    if (_prayerData != null) {
-      final now = DateTime.now();
-      try {
-        final f = _parsePrayerToday(now, _prayerData!.fajr);
-        final d = _parsePrayerToday(now, _prayerData!.dhuhr);
-        final a = _parsePrayerToday(now, _prayerData!.asr);
-        final m = _parsePrayerToday(now, _prayerData!.maghrib);
-        final i = _parsePrayerToday(now, _prayerData!.isha);
-
-        await prefs.setInt('widget_fajr_epoch', f.millisecondsSinceEpoch);
-        await prefs.setInt('widget_dhuhr_epoch', d.millisecondsSinceEpoch);
-        await prefs.setInt('widget_asr_epoch', a.millisecondsSinceEpoch);
-        await prefs.setInt('widget_maghrib_epoch', m.millisecondsSinceEpoch);
-        await prefs.setInt('widget_isha_epoch', i.millisecondsSinceEpoch);
-
-        // Precompute 30-day rolling schedule for perpetual offline widget updates
-        final loc = widget.storage.getLocation();
-        final lat = (loc['latitude'] as num?)?.toDouble() ?? 30.0444;
-        final lng = (loc['longitude'] as num?)?.toDouble() ?? 31.2357;
-        final method = widget.storage.getInt('calc_method', defaultValue: 0);
-        final effectiveMethod =
-            await OfflinePrayerService.resolveEffectiveMethod(
-              method: method,
-              latitude: lat,
-              longitude: lng,
-            );
-        final school = widget.storage.getInt('asr_method', defaultValue: 0);
-        final customFajr = widget.storage.getDouble(
-          'custom_fajr_angle',
-          defaultValue: 18.0,
-        );
-        final customIsha = widget.storage.getDouble(
-          'custom_isha_angle',
-          defaultValue: 17.0,
-        );
-
-        final scheduleJson = await OfflinePrayerService.get30DaysScheduleJson(
-          latitude: lat,
-          longitude: lng,
-          method: effectiveMethod,
-          school: school,
-          use24h: use24h,
-          isArabic: TranslationService.isArabic,
-          customFajr: customFajr,
-          customIsha: customIsha,
-        );
-        await prefs.setString('widget_prayer_schedule_30d', scheduleJson);
-        await prefs.setDouble('widget_user_latitude', lat);
-        await prefs.setDouble('widget_user_longitude', lng);
-        await prefs.setInt('widget_calc_method', effectiveMethod);
-        await prefs.setDouble('widget_custom_fajr_angle', customFajr);
-        await prefs.setDouble('widget_custom_isha_angle', customIsha);
-        await prefs.setInt('widget_asr_method', school);
-        await prefs.setBool('widget_time_format_24h', use24h);
-      } catch (_) {}
-    }
 
     if (_nextPrayerTime != null) {
       await prefs.setInt(
@@ -630,10 +602,9 @@ class _DashboardScreenState extends State<DashboardScreen>
 
     if (nextDisplay != lastDisplay) {
       await prefs.setString('widget_widget_next_display', nextDisplay);
-      try {
-        const platform = MethodChannel('com.quran.aya/system');
-        await platform.invokeMethod('updateWidget');
-      } catch (_) {}
+      await OfflinePrayerService.syncHomeWidgets(
+        isArabic: TranslationService.isArabic,
+      );
     }
   }
 
@@ -821,14 +792,17 @@ class _DashboardScreenState extends State<DashboardScreen>
                           ),
                         ),
                         const SizedBox(height: 8),
-                        Text(
-                          '${_pad(_nextPrayerCountdown.inHours)}:${_pad(_nextPrayerCountdown.inMinutes.remainder(60))}:${_pad(_nextPrayerCountdown.inSeconds.remainder(60))}',
-                          style: const TextStyle(
-                            color: Color(0xFFE5C158),
-                            fontSize: 42,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 1,
-                            fontFeatures: [FontFeature.tabularFigures()],
+                        ValueListenableBuilder<Duration>(
+                          valueListenable: _nextPrayerCountdown,
+                          builder: (_, cd, _) => Text(
+                            '${_pad(cd.inHours)}:${_pad(cd.inMinutes.remainder(60))}:${_pad(cd.inSeconds.remainder(60))}',
+                            style: const TextStyle(
+                              color: Color(0xFFE5C158),
+                              fontSize: 42,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 1,
+                              fontFeatures: [FontFeature.tabularFigures()],
+                            ),
                           ),
                         ),
                         const SizedBox(height: 16),
@@ -873,7 +847,7 @@ class _DashboardScreenState extends State<DashboardScreen>
             Column(
               children: [
                 FutureBuilder<List<Map<String, dynamic>>>(
-                  future: widget.storage.getBookmarks(),
+                  future: _bookmarksFuture,
                   builder: (context, snapshot) {
                     final bookmarks = snapshot.data ?? [];
                     final lastBookmark = bookmarks.isNotEmpty

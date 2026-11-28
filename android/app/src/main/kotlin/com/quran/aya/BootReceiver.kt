@@ -51,6 +51,7 @@ class BootReceiver : BroadcastReceiver() {
                     putExtra("PRAYER_NAME", prayerName)
                     putExtra("MINUTES_BEFORE", minutesBefore)
                     putExtra("ALERT_MODE", alertMode)
+                    putExtra("SCHEDULED_TIMESTAMP", triggerAt)
                 } else {
                     putExtra("ALARM_ID", id)
                     putExtra("MP3_RES_NAME", mp3ResName)
@@ -65,25 +66,28 @@ class BootReceiver : BroadcastReceiver() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
 
-            val showIntent = PendingIntent.getActivity(
-                context,
-                id + 50000,
-                Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS).apply {
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
-                },
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-
             try {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                if (!isPreAdhan && Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                    val showIntent = PendingIntent.getActivity(
+                        context,
+                        id + 50000,
+                        Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS).apply {
+                            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                        },
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    )
                     val clockInfo = AlarmManager.AlarmClockInfo(triggerAt, showIntent)
                     alarmManager.setAlarmClock(clockInfo, pendingIntent)
+                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)
                 } else {
                     alarmManager.setExact(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)
                 }
             } catch (e: Exception) {
                 try {
-                    alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                        alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)
+                    }
                 } catch (_: Exception) {}
             }
         }
