@@ -2,17 +2,6 @@ name: Aya Release Build
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - main
-    paths-ignore:
-      - 'releases/**'
-      - '**.md'
-      - 'fdroid/**'
-      - 'metadata/**'
-      - 'fastlane/**'
-      - 'assets/**'
-      - '.github/**'
 
 jobs:
   # ── Step 1: Bump version FIRST so builds use the new number ──────────
