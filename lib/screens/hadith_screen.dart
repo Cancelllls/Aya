@@ -239,10 +239,7 @@ class _HadithScreenState extends State<HadithScreen> {
 
   void _injectGrades(List<dynamic> hadiths, String bookId) {
     final isAr = TranslationService.isArabic;
-    final isSahihCollection = bookId == 'bukhari' ||
-        bookId == 'muslim' ||
-        bookId == 'riyadussalihin' ||
-        bookId == 'malik';
+    final isSahihCollection = bookId == 'bukhari' || bookId == 'muslim';
 
     if (isSahihCollection) {
       for (var h in hadiths) {
@@ -278,10 +275,9 @@ class _HadithScreenState extends State<HadithScreen> {
         }
       }
 
-      // If still empty (e.g. null in grades.json or missing collection entry), inject a clean fallback badge
       if (existing.isEmpty) {
         existing.add({
-          'grade': isAr ? 'مقبول' : 'Acceptable',
+          'grade': isAr ? 'غير مخرّج' : 'Ungraded',
         });
       }
 
@@ -916,13 +912,11 @@ class _HadithScreenState extends State<HadithScreen> {
                                                           _selectedBook.id;
                                                   if (grades.isEmpty) {
                                                     final isSahihCol = effectiveBookId == 'bukhari' ||
-                                                        effectiveBookId == 'muslim' ||
-                                                        effectiveBookId == 'riyadussalihin' ||
-                                                        effectiveBookId == 'malik';
+                                                        effectiveBookId == 'muslim';
                                                     grades.add({
                                                       'grade': TranslationService.isArabic
-                                                          ? (isSahihCol ? 'صحيح' : 'مقبول')
-                                                          : (isSahihCol ? 'Sahih' : 'Acceptable'),
+                                                          ? (isSahihCol ? 'صحيح' : 'غير مخرّج')
+                                                          : (isSahihCol ? 'Sahih' : 'Ungraded'),
                                                     });
                                                   }
                                                   return grades.map<Widget>((

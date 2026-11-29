@@ -87,8 +87,8 @@ class AboutScreen extends StatelessWidget {
               theme,
               Icons.menu_book,
               isArabic
-                  ? "١٠ قراءات قرآنية مع تلاوات من ١٧+ قارئاً"
-                  : "10 Qira'at with recitations from 17+ reciters",
+                  ? "٨ قراءات قرآنية موثقة مع تلاوات من ١٩+ قارئاً"
+                  : "8 authentic Qira'at with recitations from 19+ reciters",
             ),
             _featureCard(
               theme,

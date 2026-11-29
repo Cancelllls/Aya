@@ -6,7 +6,7 @@ import 'package:path_provider/path_provider.dart';
 
 class QdcAudioService {
   // Map of AlQuran.cloud / Mp3Quran string IDs to QDC integer IDs.
-  // Includes aliases so both AlQuran.cloud and QDC ID formats map correctly.
+  // Verified against https://api.qurancdn.com/api/qdc/audio/reciters
   static final Map<String, int> _qdcReciterMap = {
     'ar.alafasy': 7,
     'ar.abdulbasitmurattal': 2,
@@ -18,13 +18,12 @@ class QdcAudioService {
     'ar.shaatree': 4,
     'ar.rifai': 5,
     'ar.hanirifai': 5,
-    'ar.husary': 12,
-    'ar.husarymujawwad': 6,
-    'ar.minshawimujawwad': 8,
-    'ar.hudhaify': 11,
-    'ar.ayyoub': 10,
-    'ar.muhammadayyoub': 10,
+    'ar.husary': 6,
+    'ar.husarymuallim': 12,
     'ar.minshawi': 9,
+    'ar.minshawimujawwad': 8,
+    'ar.saoodshuraym': 10,
+    'ar.alqasim': 11,
   };
 
   static int? getQdcReciterId(String reciter) {
@@ -41,8 +40,6 @@ class QdcAudioService {
         return 'ar.shatri';
       case 'ar.hanirifai':
         return 'ar.rifai';
-      case 'ar.muhammadayyoub':
-        return 'ar.ayyoub';
       default:
         return reciter;
     }

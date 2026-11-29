@@ -71,12 +71,12 @@ class _RamadanRemindersScreenState extends State<RamadanRemindersScreen> {
               children: [
                 SwitchListTile(
                   title: Text(
-                    isAr ? 'تنبيه الإمساك (السحور)' : 'Imsak / Suhoor Alert',
+                    isAr ? 'تذكير السحور قبل الفجر' : 'Pre-Fajr Suhoor Reminder',
                   ),
                   subtitle: Text(
                     isAr
-                        ? 'تنبيه عند اقتراب وقت الفجر للتوقف عن الطعام'
-                        : 'Alert before Fajr time to stop eating for the fast',
+                        ? 'تنبيه احتياطي قبل الفجر (يمتد السحور شرعاً حتى أذان الفجر الصادق)'
+                        : 'Optional wake/reminder before Fajr (Suhoor remains permissible until true Fajr)',
                   ),
                   value: _imsakEnabled,
                   onChanged: (val) async {
@@ -99,8 +99,8 @@ class _RamadanRemindersScreenState extends State<RamadanRemindersScreen> {
                       children: [
                         Text(
                           isAr
-                              ? 'وقت الإمساك قبل الفجر بـ:'
-                              : 'Imsak offset before Fajr:',
+                              ? 'التذكير قبل الفجر بـ:'
+                              : 'Reminder offset before Fajr:',
                         ),
                         DropdownButton<int>(
                           value: _imsakOffset,

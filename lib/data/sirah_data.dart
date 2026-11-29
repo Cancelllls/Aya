@@ -17,7 +17,7 @@ class SirahData {
           'Pre-Islamic Arabia was entrenched in spiritual darkness, tribal feuds, and idolatry until Allah honored the line of Ishmael and Abraham with the prophetic ancestry.',
       readTimeMinutes: 4,
       bookStartPage: 7,
-      bookEndPage: 44,
+      bookEndPage: 42,
       bookStartPageEn: 7,
       bookEndPageEn: 29,
     ),
@@ -35,10 +35,10 @@ class SirahData {
       summaryEn:
           'Born orphaned on Monday 12th of Rabi\' al-Awwal in the Year of the Elephant; nursed by Halimah al-Sa\'diyyah in the pure desert where miraculous blessings flourished.',
       readTimeMinutes: 4,
-      bookStartPage: 45,
-      bookEndPage: 48,
+      bookStartPage: 43,
+      bookEndPage: 47,
       bookStartPageEn: 30,
-      bookEndPageEn: 35,
+      bookEndPageEn: 32,
     ),
     SirahChapter(
       id: 3,
@@ -54,10 +54,10 @@ class SirahData {
       summaryEn:
           'Grew up with pure character untainted by pagan rituals, earning the title "The Truthful and Trustworthy" (Al-Sadiq Al-Amin), joined the pact for justice, and married Lady Khadijah.',
       readTimeMinutes: 5,
-      bookStartPage: 49,
-      bookEndPage: 54,
-      bookStartPageEn: 36,
-      bookEndPageEn: 41,
+      bookStartPage: 48,
+      bookEndPage: 52,
+      bookStartPageEn: 33,
+      bookEndPageEn: 35,
     ),
     SirahChapter(
       id: 4,
@@ -73,10 +73,10 @@ class SirahData {
       summaryEn:
           'Drawn to spiritual seclusion in Cave Hira overlooking Makkah, Angel Gabriel descended with the inaugural verses of the Quran: "Read in the name of your Lord who created."',
       readTimeMinutes: 5,
-      bookStartPage: 55,
-      bookEndPage: 63,
-      bookStartPageEn: 42,
-      bookEndPageEn: 45,
+      bookStartPage: 53,
+      bookEndPage: 62,
+      bookStartPageEn: 36,
+      bookEndPageEn: 41,
     ),
     SirahChapter(
       id: 5,
@@ -92,10 +92,10 @@ class SirahData {
       summaryEn:
           'For three patient years, the message was shared privately with trusted seekers of truth: Khadijah, Abu Bakr, Ali, and Zayd were the first, gathering peacefully in Dar al-Arqam.',
       readTimeMinutes: 4,
-      bookStartPage: 64,
-      bookEndPage: 102,
-      bookStartPageEn: 46,
-      bookEndPageEn: 54,
+      bookStartPage: 63,
+      bookEndPage: 65,
+      bookStartPageEn: 42,
+      bookEndPageEn: 43,
     ),
     SirahChapter(
       id: 6,
@@ -111,10 +111,10 @@ class SirahData {
       summaryEn:
           'Commanded by Allah to declare the message openly from Mount Safa, Quraish met the call with hostility, slandering the Prophet and torturing vulnerable believers.',
       readTimeMinutes: 5,
-      bookStartPage: 103,
-      bookEndPage: 116,
-      bookStartPageEn: 55,
-      bookEndPageEn: 60,
+      bookStartPage: 66,
+      bookEndPage: 78,
+      bookStartPageEn: 44,
+      bookEndPageEn: 45,
     ),
     SirahChapter(
       id: 7,
@@ -130,10 +130,10 @@ class SirahData {
       summaryEn:
           'Facing unbearable persecution, the Prophet instructed companions to seek sanctuary under the righteous Christian King Negus of Abyssinia, where Ja\'far recited Surah Maryam.',
       readTimeMinutes: 5,
-      bookStartPage: 117,
-      bookEndPage: 128,
-      bookStartPageEn: 61,
-      bookEndPageEn: 66,
+      bookStartPage: 79,
+      bookEndPage: 92,
+      bookStartPageEn: 46,
+      bookEndPageEn: 55,
     ),
     SirahChapter(
       id: 8,
@@ -149,10 +149,10 @@ class SirahData {
       summaryEn:
           'Quraish imposed a severe three-year economic and social blockade starving the Prophet\'s clan in the mountain ravine, followed by the tragic passing of Abu Talib and beloved Khadijah.',
       readTimeMinutes: 5,
-      bookStartPage: 129,
-      bookEndPage: 139,
-      bookStartPageEn: 67,
-      bookEndPageEn: 72,
+      bookStartPage: 93,
+      bookEndPage: 111,
+      bookStartPageEn: 56,
+      bookEndPageEn: 66,
     ),
     SirahChapter(
       id: 9,
@@ -168,10 +168,10 @@ class SirahData {
       summaryEn:
           'Walking sixty miles on foot to seek sanctuary in At-Ta\'if, its chieftains unleashed street mobs who stoned the Prophet until his shoes filled with blood; yet he prayed for their forgiveness.',
       readTimeMinutes: 5,
-      bookStartPage: 140,
-      bookEndPage: 157,
-      bookStartPageEn: 73,
-      bookEndPageEn: 76,
+      bookStartPage: 112,
+      bookEndPage: 121,
+      bookStartPageEn: 67,
+      bookEndPageEn: 72,
     ),
     SirahChapter(
       id: 10,
@@ -187,10 +187,10 @@ class SirahData {
       summaryEn:
           'Miraculously transported by night from Makkah to Jerusalem, then ascended through the seven heavens to the Lote Tree of the Utmost Boundary where the five daily prayers were ordained.',
       readTimeMinutes: 5,
-      bookStartPage: 158,
-      bookEndPage: 183,
-      bookStartPageEn: 77,
-      bookEndPageEn: 88,
+      bookStartPage: 122,
+      bookEndPage: 126,
+      bookStartPageEn: 73,
+      bookEndPageEn: 76,
     ),
     SirahChapter(
       id: 11,
@@ -206,10 +206,10 @@ class SirahData {
       summaryEn:
           'Meeting pilgrims from Yathrib (Al-Aws and Al-Khazraj) at Mina, they pledged solemn allegiance, and Mus\'ab ibn Umair was dispatched as the first ambassador to teach the Quran.',
       readTimeMinutes: 4,
-      bookStartPage: 184,
-      bookEndPage: 210,
-      bookStartPageEn: 89,
-      bookEndPageEn: 98,
+      bookStartPage: 127,
+      bookEndPage: 137,
+      bookStartPageEn: 77,
+      bookEndPageEn: 81,
     ),
     SirahChapter(
       id: 12,
@@ -225,10 +225,10 @@ class SirahData {
       summaryEn:
           'Escaping an assassination conspiracy by Quraish, the Prophet and Abu Bakr took refuge in Cave Thawr and traversed uncharted desert trails to reach welcoming Madinah.',
       readTimeMinutes: 5,
-      bookStartPage: 211,
-      bookEndPage: 263,
-      bookStartPageEn: 99,
-      bookEndPageEn: 104,
+      bookStartPage: 138,
+      bookEndPage: 155,
+      bookStartPageEn: 82,
+      bookEndPageEn: 89,
     ),
     SirahChapter(
       id: 13,
@@ -244,10 +244,10 @@ class SirahData {
       summaryEn:
           'Constructed the Prophet’s Mosque as the center of community life, instituted revolutionary fraternal brotherhood between Muhajirun and Ansar, and drafted the landmark Constitution of Madinah.',
       readTimeMinutes: 5,
-      bookStartPage: 264,
-      bookEndPage: 307,
-      bookStartPageEn: 105,
-      bookEndPageEn: 121,
+      bookStartPage: 156,
+      bookEndPage: 180,
+      bookStartPageEn: 90,
+      bookEndPageEn: 104,
     ),
     SirahChapter(
       id: 14,
@@ -263,10 +263,10 @@ class SirahData {
       summaryEn:
           'The defining early confrontation: 313 believers faced a well-equipped army of over 1,000 Makkans; through fervent prayer and angelic descent, truth triumphed.',
       readTimeMinutes: 5,
-      bookStartPage: 308,
-      bookEndPage: 330,
-      bookStartPageEn: 122,
-      bookEndPageEn: 155,
+      bookStartPage: 181,
+      bookEndPage: 219,
+      bookStartPageEn: 105,
+      bookEndPageEn: 129,
     ),
     SirahChapter(
       id: 15,
@@ -282,10 +282,10 @@ class SirahData {
       summaryEn:
           'Quraish assembled 3,000 warriors for revenge; initial victory reversed when archers abandoned their defensive station against orders, leading to the martyrdom of 70 companions including Hamzah.',
       readTimeMinutes: 5,
-      bookStartPage: 331,
-      bookEndPage: 332,
-      bookStartPageEn: 156,
-      bookEndPageEn: 163,
+      bookStartPage: 220,
+      bookEndPage: 269,
+      bookStartPageEn: 130,
+      bookEndPageEn: 155,
     ),
     SirahChapter(
       id: 16,
@@ -301,10 +301,10 @@ class SirahData {
       summaryEn:
           'Ten thousand confederate warriors besieged Madinah to annihilate the believers; Salman al-Farsi suggested digging a defensive trench, and Allah dispersed the besiegers with fierce storms.',
       readTimeMinutes: 5,
-      bookStartPage: 333,
-      bookEndPage: 354,
-      bookStartPageEn: 164,
-      bookEndPageEn: 173,
+      bookStartPage: 270,
+      bookEndPage: 300,
+      bookStartPageEn: 156,
+      bookEndPageEn: 168,
     ),
     SirahChapter(
       id: 17,
@@ -320,10 +320,10 @@ class SirahData {
       summaryEn:
           'Setting out unarmed for pilgrimage, the Prophet signed a strategic peace treaty at Hudaybiyyah which the Quran declared "a clear victory" opening Arabia to peaceful dialogue.',
       readTimeMinutes: 5,
-      bookStartPage: 355,
-      bookEndPage: 361,
-      bookStartPageEn: 174,
-      bookEndPageEn: 186,
+      bookStartPage: 301,
+      bookEndPage: 312,
+      bookStartPageEn: 169,
+      bookEndPageEn: 174,
     ),
     SirahChapter(
       id: 18,
@@ -339,10 +339,10 @@ class SirahData {
       summaryEn:
           'Harnessing the peace of Hudaybiyyah, the Prophet dispatched diplomatic letters sealed with silver to Caesar of Rome, Chosroes of Persia, the ruler of Alexandria, and the Negus.',
       readTimeMinutes: 4,
-      bookStartPage: 362,
-      bookEndPage: 388,
-      bookStartPageEn: 187,
-      bookEndPageEn: 201,
+      bookStartPage: 313,
+      bookEndPage: 354,
+      bookStartPageEn: 175,
+      bookEndPageEn: 194,
     ),
     SirahChapter(
       id: 19,
@@ -358,10 +358,10 @@ class SirahData {
       summaryEn:
           'After Quraish violated the pact, the Prophet entered Makkah with 10,000 believers without bloodshed, demolished the 360 idols surrounding the Kaaba, and pardoned his lifelong enemies: "Go, you are free."',
       readTimeMinutes: 5,
-      bookStartPage: 389,
-      bookEndPage: 393,
-      bookStartPageEn: 202,
-      bookEndPageEn: 215,
+      bookStartPage: 355,
+      bookEndPage: 378,
+      bookStartPageEn: 195,
+      bookEndPageEn: 201,
     ),
     SirahChapter(
       id: 20,
@@ -377,10 +377,10 @@ class SirahData {
       summaryEn:
           'Tested in the gorge of Hunayn when overconfidence in numbers faltered, followed by the testing desert march to Tabuk during extreme summer heat, funded by generous sacrifice.',
       readTimeMinutes: 5,
-      bookStartPage: 394,
-      bookEndPage: 417,
-      bookStartPageEn: 216,
-      bookEndPageEn: 230,
+      bookStartPage: 379,
+      bookEndPage: 412,
+      bookStartPageEn: 202,
+      bookEndPageEn: 233,
     ),
     SirahChapter(
       id: 21,
@@ -396,10 +396,10 @@ class SirahData {
       summaryEn:
           'Performing his solitary Hajj alongside over 100,000 pilgrims, the Prophet delivered his profound Farewell Sermon on Mount Arafat enshrining human rights, racial equality, and justice.',
       readTimeMinutes: 5,
-      bookStartPage: 418,
-      bookEndPage: 425,
-      bookStartPageEn: 231,
-      bookEndPageEn: 241,
+      bookStartPage: 413,
+      bookEndPage: 418,
+      bookStartPageEn: 234,
+      bookEndPageEn: 238,
     ),
     SirahChapter(
       id: 22,
@@ -415,9 +415,9 @@ class SirahData {
       summaryEn:
           'In his final days, his parting counsel emphasized prayer and justice for the vulnerable; he breathed his last while whispering: "Rather, the Highest Companion in Paradise."',
       readTimeMinutes: 5,
-      bookStartPage: 426,
+      bookStartPage: 419,
       bookEndPage: 452,
-      bookStartPageEn: 242,
+      bookStartPageEn: 239,
       bookEndPageEn: 256,
     ),
   ];

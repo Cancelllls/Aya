@@ -54,6 +54,10 @@ class _SurahPagerScreenState extends State<SurahPagerScreen> {
       widget.storage.setString('reading_mode', 'continuous');
     }
     _quranScriptType = widget.storage.getString('quran_script_type', defaultValue: 'hafs');
+    if (_quranScriptType != 'hafs' && !['warsh', 'qaloon', 'shuba', 'duri', 'susi', 'bazzi', 'qunbul'].contains(_quranScriptType)) {
+      _quranScriptType = 'hafs';
+      widget.storage.setString('quran_script_type', 'hafs');
+    }
     _translationEdition = widget.storage.getString('default_translation', defaultValue: 'en.sahih');
     _fontSizeMultiplier = widget.storage.getDouble('setting_quran_font_size_multiplier', defaultValue: 1.0);
     _tajweedNotifier.value = widget.storage.getBool('tajweed_enabled', defaultValue: true);
@@ -77,8 +81,6 @@ class _SurahPagerScreenState extends State<SurahPagerScreen> {
       case 'susi': return 7;
       case 'bazzi': return 4;
       case 'qunbul': return 6;
-      case 'hisham': return 19;
-      case 'ibn-dhakwan': return 16;
       default: return 1;
     }
   }
@@ -387,22 +389,37 @@ class _SurahPagerScreenState extends State<SurahPagerScreen> {
       'default_translation',
       defaultValue: 'en.sahih',
     );
+    String storedTafsir = widget.storage.getString(
+      'default_tafsir',
+      defaultValue: 'ar.muyassar',
+    );
+    String storedFont = widget.storage.getString(
+      'quran_font',
+      defaultValue: 'font-amiri',
+    );
     bool loadingReciters = false;
     List<dynamic> dynamicReciters = List.from(_dynamicReciters);
 
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       backgroundColor: theme.cardColor,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (ctx) {
         return StatefulBuilder(
           builder: (ctx, setModalState) {
             return Container(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
+              padding: EdgeInsets.fromLTRB(
+                24,
+                24,
+                24,
+                24 + MediaQuery.of(ctx).viewInsets.bottom,
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                   Text(TranslationService.t('reading_settings'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
                   const SizedBox(height: 16),
                   // ── Tajweed toggle — top of sheet, matches gold app theme ──
@@ -451,8 +468,8 @@ class _SurahPagerScreenState extends State<SurahPagerScreen> {
                   Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                     Text(TranslationService.isArabic ? 'الرواية' : "Qira'ah", style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.8))),
                     SizedBox(width: 170, child: DropdownButton<String>(isExpanded: true, value: _quranScriptType, dropdownColor: theme.cardColor, underline: const SizedBox(), icon: const Icon(Icons.arrow_drop_down, color: Color(0xFFE5C158)),
-                      items: ['hafs','warsh','qaloon','shuba','duri','susi','bazzi','qunbul','hisham','ibn-dhakwan'].map((v) {
-                        final labels = {'hafs': ['حفص عن عاصم', "Hafs A'n Assem"], 'warsh': ['ورش عن نافع', "Warsh A'n Nafi'"], 'qaloon': ['قالون عن نافع', "Qalun A'n Nafi'"], 'shuba': ['شعبة عن عاصم', "Shuba A'n Assem"], 'duri': ['الدوري عن أبي عمرو', "Al-Duri A'n Abi Amr"], 'susi': ['السوسي عن أبي عمرو', "As-Susi A'n Abi Amr"], 'bazzi': ['البزي عن ابن كثير', "Al-Bazzi A'n Ibn Katheer"], 'qunbul': ['قنبل عن ابن كثير', "Qunbul A'n Ibn Katheer"], 'hisham': ['هشام عن ابن عامر', "Hisham A'n Ibn Amir"], 'ibn-dhakwan': ['ابن ذكوان عن ابن عامر', "Ibn Dhakwan A'n Ibn Amir"]};
+                      items: ['hafs','warsh','qaloon','shuba','duri','susi','bazzi','qunbul'].map((v) {
+                        final labels = {'hafs': ['حفص عن عاصم', "Hafs A'n Assem"], 'warsh': ['ورش عن نافع', "Warsh A'n Nafi'"], 'qaloon': ['قالون عن نافع', "Qalun A'n Nafi'"], 'shuba': ['شعبة عن عاصم', "Shuba A'n Assem"], 'duri': ['الدوري عن أبي عمرو', "Al-Duri A'n Abi Amr"], 'susi': ['السوسي عن أبي عمرو', "As-Susi A'n Abi Amr"], 'bazzi': ['البزي عن ابن كثير', "Al-Bazzi A'n Ibn Katheer"], 'qunbul': ['قنبل عن ابن كثير', "Qunbul A'n Ibn Katheer"]};
                         return DropdownMenuItem(value: v, child: Text(labels[v]![TranslationService.isArabic ? 0 : 1], overflow: TextOverflow.ellipsis));
                       }).toList(),
                       onChanged: (v) async {
@@ -551,6 +568,84 @@ class _SurahPagerScreenState extends State<SurahPagerScreen> {
                       ),
                     ),
                   ]),
+                  const SizedBox(height: 16),
+                  Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                    Text(
+                      TranslationService.isArabic ? 'التفسير الافتراضي' : 'Default Tafsir',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.8),
+                      ),
+                    ),
+                    SizedBox(
+                      width: 170,
+                      child: DropdownButton<String>(
+                        isExpanded: true,
+                        value: availableTafsirs.any((t) => t.identifier == storedTafsir)
+                            ? storedTafsir
+                            : 'ar.muyassar',
+                        dropdownColor: theme.cardColor,
+                        underline: const SizedBox(),
+                        icon: const Icon(Icons.arrow_drop_down, color: Color(0xFFE5C158)),
+                        items: availableTafsirs.map((t) {
+                          return DropdownMenuItem(
+                            value: t.identifier,
+                            child: Text(t.name, overflow: TextOverflow.ellipsis),
+                          );
+                        }).toList(),
+                        onChanged: (v) async {
+                          if (v != null) {
+                            storedTafsir = v;
+                            _reloadKey++;
+                            await widget.storage.setString('default_tafsir', v);
+                            setModalState(() {});
+                            if (mounted) setState(() {});
+                          }
+                        },
+                      ),
+                    ),
+                  ]),
+                  const SizedBox(height: 16),
+                  Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                    Text(
+                      TranslationService.t('quran_font'),
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.8),
+                      ),
+                    ),
+                    SizedBox(
+                      width: 170,
+                      child: DropdownButton<String>(
+                        isExpanded: true,
+                        value: ['font-amiri', 'font-scheherazade'].contains(storedFont)
+                            ? storedFont
+                            : 'font-amiri',
+                        dropdownColor: theme.cardColor,
+                        underline: const SizedBox(),
+                        icon: const Icon(Icons.arrow_drop_down, color: Color(0xFFE5C158)),
+                        items: [
+                          DropdownMenuItem(
+                            value: 'font-scheherazade',
+                            child: Text(TranslationService.isArabic ? 'خط شهرزاد' : 'Scheherazade'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'font-amiri',
+                            child: Text(TranslationService.isArabic ? 'الخط الأميري' : 'Amiri'),
+                          ),
+                        ],
+                        onChanged: (v) async {
+                          if (v != null) {
+                            storedFont = v;
+                            _reloadKey++;
+                            await widget.storage.setString('quran_font', v);
+                            setModalState(() {});
+                            if (mounted) setState(() {});
+                          }
+                        },
+                      ),
+                    ),
+                  ]),
                   const SizedBox(height: 20),
                   Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                     Text(TranslationService.t('arabic_font_size'), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.8))),
@@ -561,6 +656,7 @@ class _SurahPagerScreenState extends State<SurahPagerScreen> {
                     ]),
                   ]),
                 ],
+              ),
               ),
             );
           },

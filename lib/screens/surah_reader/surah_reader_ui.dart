@@ -94,7 +94,7 @@ extension SurahReaderUi on _SurahReaderScreenState {
             ),
           ),
           Text(
-            "${_currentSurah.englishNameTranslation} • ${_currentSurah.numberOfAyahs} ${TranslationService.t('verses')}",
+            "${_currentSurah.englishNameTranslation} • ${_ayahList.isNotEmpty ? _ayahList.length : _currentSurah.numberOfAyahs} ${TranslationService.t('verses')}",
             style: TextStyle(
               fontSize: 11,
               // ignore: deprecated_member_use
@@ -274,7 +274,7 @@ extension SurahReaderUi on _SurahReaderScreenState {
                               fontWeight: FontWeight.bold,
                             ),
                             context: context,
-                            isEnabled: _isTajweedEnabled,
+                            isEnabled: _isTajweedEnabled && _quranScriptType == 'hafs',
                           ),
                         ),
                         textDirection: TextDirection.rtl,
@@ -368,7 +368,10 @@ extension SurahReaderUi on _SurahReaderScreenState {
             return Column(
               children: [
                 _buildSurahHeaderBanner(theme, isDark),
-                if (_currentSurah.number != 9 && _currentSurah.number != 1)
+                if (_currentSurah.number != 9 &&
+                    (_ayahList.isEmpty
+                        ? _currentSurah.number != 1
+                        : !Ayah.startsWithBasmalah(_ayahList.first.text)))
                   Container(
                     alignment: Alignment.center,
                     padding: const EdgeInsets.symmetric(vertical: 20),
@@ -452,7 +455,7 @@ extension SurahReaderUi on _SurahReaderScreenState {
               text: "${ayah.text} ",
               baseStyle: verseStyle,
               context: context,
-              isEnabled: _isTajweedEnabled && !isMaskedInHifz,
+              isEnabled: _isTajweedEnabled && _quranScriptType == 'hafs' && !isMaskedInHifz,
               ayahRecognizer: ayahRec,
             );
 

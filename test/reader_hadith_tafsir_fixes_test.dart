@@ -6,8 +6,9 @@ void main() {
     test('availableTafsirs contains both English editions and canonical Arabic editions', () {
       final identifiers = availableTafsirs.map((e) => e.identifier).toList();
       expect(identifiers, contains('ar.muyassar'));
+      expect(identifiers, contains('ar.saddi'));
       expect(identifiers, contains('en.ibnkathir'));
-      expect(identifiers, contains('en.maududi'));
+      expect(identifiers, contains('en.maarif'));
 
       for (final t in availableTafsirs) {
         expect(t.identifier.isNotEmpty, isTrue);
@@ -22,7 +23,7 @@ void main() {
       final englishEditions = availableTafsirs.where((e) => e.language == 'en').toList();
       expect(englishEditions.length, equals(2));
       expect(englishEditions.any((e) => e.identifier == 'en.ibnkathir'), isTrue);
-      expect(englishEditions.any((e) => e.identifier == 'en.maududi'), isTrue);
+      expect(englishEditions.any((e) => e.identifier == 'en.maarif'), isTrue);
     });
 
     test('Tafsir HTML stripper cleans tags, unescapes entities and normalizes newlines', () {

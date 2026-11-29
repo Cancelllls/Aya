@@ -32,32 +32,43 @@ const List<TafsirEdition> availableTafsirs = [
     language: 'ar',
   ),
   TafsirEdition(
+    'ar.saddi',
+    'تفسير السعدي (تيسير الكريم الرحمن)',
+    'الشيخ عبد الرحمن بن ناصر السعدي',
+    'Shaykh Abdur-Rahman al-Sa\'di',
+    language: 'ar',
+  ),
+  TafsirEdition(
+    'ar.ibnkathir',
+    'تفسير ابن كثير',
+    'الحافظ عماد الدين إسماعيل بن كثير',
+    'Hafiz Ibn Kathir',
+    language: 'ar',
+    isBundled: false,
+  ),
+  TafsirEdition(
     'ar.qurtubi',
-    'تفسير القرطبي',
+    'تفسير القرطبي (الجامع لأحكام القرآن)',
     'الإمام محمد بن أحمد القرطبي',
     'Imam Muhammad al-Qurtubi',
     language: 'ar',
-  ),
-  TafsirEdition(
-    'ar.miqbas',
-    'تنوير المقباس من تفسير ابن عباس',
-    'عبدالله بن عباس (رواية)',
-    'Ibn Abbas (narrated)',
-    language: 'ar',
+    isBundled: false,
   ),
   TafsirEdition(
     'ar.waseet',
-    'التفسير الوسيط',
-    'مجمع البحوث الإسلامية بالأزهر',
-    'Al-Azhar Islamic Research Academy',
+    'التفسير الوسيط للقرآن الكريم',
+    'د. محمد سيد طنطاوي',
+    'Dr. Muhammad Sayyid Tantawi',
     language: 'ar',
+    isBundled: false,
   ),
   TafsirEdition(
     'ar.baghawi',
-    'تفسير البغوي',
+    'تفسير البغوي (معالم التنزيل)',
     'الإمام الحسين بن مسعود البغوي',
     'Imam al-Husayn al-Baghawi',
     language: 'ar',
+    isBundled: false,
   ),
   TafsirEdition(
     'en.ibnkathir',
@@ -67,11 +78,12 @@ const List<TafsirEdition> availableTafsirs = [
     language: 'en',
   ),
   TafsirEdition(
-    'en.maududi',
-    'Tafheem-ul-Quran (English)',
-    'Abul A\'la Maududi',
-    'Abul A\'la Maududi',
+    'en.maarif',
+    'Ma\'arif al-Qur\'an (English)',
+    'المفتي محمد شفيع العثماني',
+    'Mufti Muhammad Shafi',
     language: 'en',
+    isBundled: false,
   ),
 ];
 
@@ -212,6 +224,12 @@ const List<ReciterInfo> availableReciters = [
     'Saood bin Ibraaheem Ash-Shuraym',
   ),
   ReciterInfo('ar.aymanswoaid', 'أيمن سويد', 'Ayman Sowaid'),
+  ReciterInfo('ar.alqasim', 'عبد المحسن القاسم', 'Abdul-Muhsin Al-Qasim'),
+  ReciterInfo(
+    'ar.husarymuallim',
+    'محمود خليل الحصري (المعلم)',
+    'Husary (Mu\'allim)',
+  ),
 ];
 
 class Surah {
@@ -231,8 +249,11 @@ class Surah {
     required this.revelationType,
   });
 
-  int get startingJuz => _surahJuzMap[number] ?? 1;
-  int get startingHizb => _surahHizbMap[number] ?? 1;
+  int get startingJuz => startingJuzFor(number);
+  int get startingHizb => startingHizbFor(number);
+
+  static int startingJuzFor(int surahNumber) => _surahJuzMap[surahNumber] ?? 1;
+  static int startingHizbFor(int surahNumber) => _surahHizbMap[surahNumber] ?? 1;
 
   factory Surah.fromJson(Map<String, dynamic> json) {
     return Surah(
@@ -365,10 +386,10 @@ class Surah {
   static const Map<int, int> _surahHizbMap = {
     1: 1,
     2: 1,
-    3: 6,
+    3: 5,
     4: 8,
     5: 11,
-    6: 14,
+    6: 13,
     7: 16,
     8: 18,
     9: 19,
@@ -382,9 +403,9 @@ class Surah {
     17: 29,
     18: 30,
     19: 31,
-    20: 31,
+    20: 32,
     21: 33,
-    22: 33,
+    22: 34,
     23: 35,
     24: 35,
     25: 36,
@@ -394,7 +415,7 @@ class Surah {
     29: 40,
     30: 41,
     31: 41,
-    32: 41,
+    32: 42,
     33: 42,
     34: 43,
     35: 44,
@@ -417,7 +438,7 @@ class Surah {
     52: 53,
     53: 53,
     54: 53,
-    55: 53,
+    55: 54,
     56: 54,
     57: 54,
     58: 55,
@@ -433,7 +454,7 @@ class Surah {
     68: 57,
     69: 57,
     70: 57,
-    71: 58,
+    71: 57,
     72: 58,
     73: 58,
     74: 58,
@@ -449,7 +470,7 @@ class Surah {
     84: 59,
     85: 59,
     86: 59,
-    87: 59,
+    87: 60,
     88: 60,
     89: 60,
     90: 60,
@@ -499,21 +520,16 @@ class Ayah {
     this.tafseer = '',
   });
 
-  static bool startsWithBasmalah(String text) {
-    String t = text.replaceAll(
-      RegExp(r'^[\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff\s]+'),
-      '',
-    );
-    String stripDiacritics(String s) {
-      return s.replaceAll(RegExp(r'[\u064B-\u065F\u0670]'), '');
-    }
+  static final RegExp _leadingBidiBom = RegExp(
+    r'^[\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff\s]+',
+  );
+  static final RegExp _allDiacritics = RegExp(r'[\u064B-\u065F\u0670\u06D6-\u06ED]');
 
-    final normalized = stripDiacritics(t);
+  static bool startsWithBasmalah(String text) {
+    final t = text.replaceAll(_leadingBidiBom, '');
     const bismillahNoTashkeel = "بسم الله الرحمن الرحيم";
-    final fullyNormalized = normalized.replaceAll(
-      'ٱ',
-      'ا',
-    ); // Normalize Alif Wasla
+    final normalized = t.replaceAll(_allDiacritics, '');
+    final fullyNormalized = normalized.replaceAll('ٱ', 'ا');
     return fullyNormalized.startsWith(bismillahNoTashkeel);
   }
 
@@ -522,42 +538,36 @@ class Ayah {
     int numberInSurah,
     int globalNumber,
   ) {
-    if (numberInSurah != 1) return text;
-    // Do not clean Basmalah for Surah 1 (Al-Fatiha), which corresponds to global ayah numbers 1 to 7
-    if (globalNumber >= 1 && globalNumber <= 7) return text;
+    final strippedLeading = text.replaceAll(_leadingBidiBom, '');
+    if (numberInSurah != 1) return strippedLeading;
+    // Do not strip Basmalah for Surah 1 (Al-Fatihah), global ayahs 1..7.
+    if (globalNumber >= 1 && globalNumber <= 7) return strippedLeading;
 
-    if (startsWithBasmalah(text)) {
-      String t = text.replaceAll(
-        RegExp(r'^[\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff\s]+'),
-        '',
-      );
-      const bismillahNoTashkeel = "بسم الله الرحمن الرحيم";
-
-      int charsToSkip = bismillahNoTashkeel.length;
+    if (startsWithBasmalah(strippedLeading)) {
+      const int charsToSkip = 23; // Length of "بسم الله الرحمن الرحيم"
       int originalIndex = 0;
       int nonDiacriticCount = 0;
 
-      while (originalIndex < t.length && nonDiacriticCount < charsToSkip) {
-        if (!RegExp(r'[\u064B-\u065F\u0670]').hasMatch(t[originalIndex])) {
+      while (originalIndex < strippedLeading.length &&
+          nonDiacriticCount < charsToSkip) {
+        if (!_allDiacritics.hasMatch(strippedLeading[originalIndex])) {
           nonDiacriticCount++;
         }
         originalIndex++;
       }
 
-      // Consume trailing diacritics of the last skipped letter
-      while (originalIndex < t.length &&
-          RegExp(r'[\u064B-\u065F\u0670]').hasMatch(t[originalIndex])) {
+      while (originalIndex < strippedLeading.length &&
+          _allDiacritics.hasMatch(strippedLeading[originalIndex])) {
         originalIndex++;
       }
 
-      if (originalIndex < t.length) {
-        final remainder = t.substring(originalIndex).trim();
-        // Return remainder only if it's not empty, to prevent returning empty Ayahs
+      if (originalIndex < strippedLeading.length) {
+        final remainder = strippedLeading.substring(originalIndex).trim();
         if (remainder.isNotEmpty && remainder.length >= 2) {
           return remainder;
         }
       }
     }
-    return text;
+    return strippedLeading;
   }
 }

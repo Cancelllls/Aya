@@ -87,7 +87,18 @@ flutter:
     - assets/quran/
     - assets/tafsir/
     - assets/hadith/
-    - assets/timestamps/
+    - assets/timestamps/ar.abdulbasitmujawwad/
+    - assets/timestamps/ar.abdulbasitmurattal/
+    - assets/timestamps/ar.alafasy/
+    - assets/timestamps/ar.alqasim/
+    - assets/timestamps/ar.husary/
+    - assets/timestamps/ar.husarymuallim/
+    - assets/timestamps/ar.minshawi/
+    - assets/timestamps/ar.minshawimujawwad/
+    - assets/timestamps/ar.rifai/
+    - assets/timestamps/ar.saoodshuraym/
+    - assets/timestamps/ar.shatri/
+    - assets/timestamps/ar.sudais/
     - assets/fonts/
     - assets/db/
     - assets/books/

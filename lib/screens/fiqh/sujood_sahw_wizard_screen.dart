@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../services/translation_service.dart';
 
-enum SahwCause { addition, omission, doubt }
+enum SahwCause { addition, omission, pillarOmission, doubt }
 enum DoubtCertainty { hasPrevailingBelief, completelyUncertain }
 
 class SujoodSahwWizardScreen extends StatefulWidget {
@@ -152,15 +152,32 @@ class _SujoodSahwWizardScreenState extends State<SujoodSahwWizardScreen> {
 
             _buildOptionCard(
               theme: theme,
-              title: isArabic ? 'نقصان (نسيان واجب)' : 'Omission (Forgot an Obligation)',
+              title: isArabic ? 'نقصان واجب من واجبات الصلاة' : 'Omission of an Obligation (Wajib)',
               subtitle: isArabic
-                  ? 'مثل نسيان التشهد الأول، أو تسبيح الركوع أو السجود'
-                  : 'E.g. missed the first Tashahhud, or tasbeeh of bowing/prostrating',
+                  ? 'مثل نسيان التشهد الأول، أو تسبيح الركوع أو السجود (يجبر بسجود السهو قبل السلام)'
+                  : 'E.g. missed 1st Tashahhud or bowing/prostration tasbeeh (repaired by Sujood as-Sahw)',
               icon: Icons.remove_circle_outline,
               isSelected: _cause == SahwCause.omission,
               onTap: () {
                 setState(() {
                   _cause = SahwCause.omission;
+                  _doubtType = null;
+                });
+              },
+            ),
+            const SizedBox(height: 10),
+
+            _buildOptionCard(
+              theme: theme,
+              title: isArabic ? 'ترك ركن من أركان الصلاة' : 'Omission of a Pillar (Rukn)',
+              subtitle: isArabic
+                  ? 'مثل نسيان الفاتحة أو الركوع أو السجود (لا يكفي سجود السهو وحده؛ يجب الإتيان بالركن)'
+                  : 'E.g. missed Al-Fatihah, Ruku\', or Sujood (must perform the pillar, not merely Sahw)',
+              icon: Icons.warning_amber_rounded,
+              isSelected: _cause == SahwCause.pillarOmission,
+              onTap: () {
+                setState(() {
+                  _cause = SahwCause.pillarOmission;
                   _doubtType = null;
                 });
               },
@@ -264,7 +281,9 @@ class _SujoodSahwWizardScreenState extends State<SujoodSahwWizardScreen> {
 }
 
   bool get _shouldShowRuling {
-    if (_cause == SahwCause.omission || _cause == SahwCause.addition) {
+    if (_cause == SahwCause.omission ||
+        _cause == SahwCause.pillarOmission ||
+        _cause == SahwCause.addition) {
       return true;
     }
     if (_cause == SahwCause.doubt && _doubtType != null) {
@@ -493,6 +512,7 @@ class _SujoodSahwWizardScreenState extends State<SujoodSahwWizardScreen> {
 
   bool get _isProstrationBeforeSalam {
     if (_cause == SahwCause.omission) return true;
+    if (_cause == SahwCause.pillarOmission) return true;
     if (_cause == SahwCause.addition) return false;
     if (_cause == SahwCause.doubt) {
       if (_doubtType == DoubtCertainty.completelyUncertain) {
@@ -507,21 +527,25 @@ class _SujoodSahwWizardScreenState extends State<SujoodSahwWizardScreen> {
   String _getExplanation(bool isArabic) {
     if (_cause == SahwCause.omission) {
       return isArabic
-          ? 'عند نسيان واجب من واجبات الصلاة، فإنك تكمل صلاتك حتى تنتهي من التشهد الأخير والصلاة الإبراهيمية، ثم تسجد سجدتين للسهو قبل أن تسلم، ثم تسلم بعدهما.'
-          : 'When an obligation is accidentally omitted, complete your prayer including final Tashahhud, perform 2 prostrations of forgetfulness BEFORE the Tasleem, then make salam.';
+          ? 'عند نسيان واجب (كالتشهد الأول وشرع في القيام للثالثة)، تكمل صلاتك حتى التشهد الأخير والصلاة الإبراهيمية، ثم تسجد سجدتين للسهو قبل السلام، ثم تسلم.'
+          : 'When a Wajib (e.g. 1st Tashahhud) is omitted and you have stood up, complete the prayer through final Tashahhud, prostrate twice BEFORE salam, then make salam.';
+    } else if (_cause == SahwCause.pillarOmission) {
+      return isArabic
+          ? 'الركن لا يسقط بالسهو ولا يكفي فيه سجود السهو وحده:\n• إن تذكرته قبل وصولك إلى موضعه من الركعة التالية: ارجع فوراً وأتِ به وبما بعده.\n• إن وصلت إلى موضعه من الركعة التالية: بطلت الركعة الناقصة وقامت هذه الركعة مقامها، ثم أتم صلاتك وأسجد للسهو قبل السلام أو بعده.\n(ملاحظة: لو نسي ركناً ولم يعلم إلا بعد السلام بوقت يسير أتى بركعة كاملة ثم سجد للسهو بعد السلام).'
+          : 'A Pillar (Rukn, e.g. Ruku\' or Sujood) cannot be compensated by Sujood as-Sahw alone:\n• Remembered BEFORE reaching the same position in the next rak\'ah: return immediately and perform it plus what follows.\n• Remembered AT or AFTER that position: the incomplete rak\'ah is nullified and the current one replaces it; finish the remaining rak\'ahs and make Sujood as-Sahw.';
     } else if (_cause == SahwCause.addition) {
       return isArabic
-          ? 'عند زيادة ركوع أو سجود أو ركعة سهواً، تكمل صلاتك وتسلم كالمعتاد، ثم تسجد سجدتي السهو بعد السلام، ثم تسلم مرة ثانية بعدهما.'
-          : 'When an extra action is added accidentally, complete prayer and make salam as normal. Then prostrate twice AFTER the salam, and conclude with another salam.';
+          ? '• إن تذكرت وأنت في زيادة فعلية (كالقيام لركعة خامسة): اجلس فوراً عند التذكر، تشهّد وسلّم، ثم اسجد للسهو بعد السلام وسلّم ثانيةً.\n• إن سلّمت قبل التمام ناسياً وتذكرت قريباً: قم فأتم ما نقص من ركعات، ثم سلّم، ثم اسجد للسهو بعد السلام وسلّم ثانيةً.\n• إن لم تعلم بالزيادة إلا بعد تمامها أو بعد السلام: تسجد للسهو بعد السلام وتسلّم.'
+          : '• Remembered DURING an extra action (e.g. standing for a 5th rak\'ah): sit down immediately, complete Tashahhud and salam, then perform 2 prostrations AFTER salam and make salam again.\n• Premature salam before finishing: stand immediately to complete the missed rak\'ahs, make salam, then prostrate twice AFTER salam and make salam again.\n• Discovered only after completion: prostrate twice AFTER salam and conclude with salam.';
     } else {
       if (_doubtType == DoubtCertainty.completelyUncertain) {
         return isArabic
-            ? 'إذا شككت في عدد الركعات ولم يترجح لديك شيء، فاطرح الشك وابنِ على اليقين (وهو الأقل، مثلاً اعتبرها 3 وليس 4)، وأتِ بما بقي عليك، ثم اسجد سجدتي السهو قبل السلام، ثم سلّم.'
-            : 'If uncertain with equal doubt, discard doubt and build upon certainty (the lower number). Complete remaining rak\'ahs, prostrate twice BEFORE salam, then make salam.';
+            ? 'إذا شككت في عدد الركعات ولم يترجح لديك شيء، فاطرح الشك وابنِ على اليقين (وهو الأقل، مثلاً اعتبرها 3 وليس 4)، وأتِ بما بقي عليك، ثم اسجد سجدتي السهو قبل السلام، ثم سلّم. (تنبيه: الشك الطارئ بعد الفراغ من الصلاة لا يُلتفت إليه إلا بيقين).'
+            : 'If uncertain with equal doubt during prayer, build upon certainty (the lower number), complete the remaining rak\'ahs, prostrate twice BEFORE salam, then make salam. (Note: doubts arising only after finishing prayer are ignored unless certain).';
       } else {
         return isArabic
-            ? 'إذا غلب على ظنك أحد الأمرين، فابنِ على ما غلب على ظنك وأتم صلاتك عليه، ثم سلّم، ثم اسجد سجدتي السهو بعد السلام وسلّم ثانية ترغيماً للشيطان.'
-            : 'If you have a strong prevailing belief, build upon it and complete your prayer, make salam, then prostrate twice AFTER salam and make salam again.';
+            ? 'إذا غلب على ظنك أحد الأمرين، فابنِ على ما غلب على ظنك وأتم صلاتك عليه، ثم سلّم، ثم اسجد سجدتي السهو بعد السلام وسلّم ثانية. (تنبيه: الشك بعد السلام لا يلتفت إليه إلا بيقين).'
+            : 'If you have a strong prevailing belief, build upon it, complete prayer, make salam, then prostrate twice AFTER salam and make salam again.';
       }
     }
   }
@@ -531,6 +555,10 @@ class _SujoodSahwWizardScreenState extends State<SujoodSahwWizardScreen> {
       return isArabic
           ? '«أن النبي ﷺ قام في صلاة الظهر وعليه جلوس، فلما أتم صلاته سجد سجدتين فكبر في كل سجدة وهو جالس قبل أن يسلم» (البخاري ومسلم).'
           : '"The Prophet ﷺ stood up in Dhuhr prayer when he should have sat (first Tashahhud); when he finished his prayer, he made two prostrations before saying salam" (Bukhari & Muslim).';
+    } else if (_cause == SahwCause.pillarOmission) {
+      return isArabic
+          ? '«صلِّ فإنه لم يصلِّ... ثم اركع حتى تطمئن راكعاً...» وقوله ﷺ في حديث ذي اليدين لمّا سلّم قبل الإتمام فقام وأتم صلاته ثم سجد للسهو بعد السلام (البخاري ومسلم).'
+          : '"Pray, for you have not prayed..." (Hadith of the one who prayed badly — Bukhari & Muslim) and Hadith of Dhul-Yadayn where the Prophet ﷺ stood to complete omitted rak\'ahs then prostrated after salam (Bukhari & Muslim).';
     } else if (_cause == SahwCause.addition) {
       return isArabic
           ? '«صلى النبي ﷺ الظهر خمساً فقيل له: أزيد في الصلاة؟ قال: وما ذاك؟ قالوا: صليت خمساً، فسجد سجدتين بعدما سلم» (البخاري ومسلم).'

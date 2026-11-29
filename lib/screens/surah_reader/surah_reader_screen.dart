@@ -157,6 +157,11 @@ class _SurahReaderScreenState extends State<SurahReaderScreen>
     }
     _quranScriptType = widget.quranScriptType ??
         widget.storage.getString('quran_script_type', defaultValue: 'hafs');
+    if (_quranScriptType != 'hafs' &&
+        !LocalQuranService.supportedScripts.contains(_quranScriptType)) {
+      _quranScriptType = 'hafs';
+      widget.storage.setString('quran_script_type', 'hafs');
+    }
     _hideContinuousBorders = widget.storage.getBool(
       'setting_hide_continuous_borders',
       defaultValue: false,
@@ -814,24 +819,6 @@ class _SurahReaderScreenState extends State<SurahReaderScreen>
                                         overflow: TextOverflow.ellipsis,
                                       ),
                                     ),
-                                    DropdownMenuItem(
-                                      value: 'hisham',
-                                      child: Text(
-                                        TranslationService.isArabic
-                                            ? 'هشام عن ابن عامر'
-                                            : 'Hisham A\'n Ibn Amir',
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                    DropdownMenuItem(
-                                      value: 'ibn-dhakwan',
-                                      child: Text(
-                                        TranslationService.isArabic
-                                            ? 'ابن ذكوان عن ابن عامر'
-                                            : 'Ibn Dhakwan A\'n Ibn Amir',
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
                                   ],
                                   onChanged: (String? newValue) {
                                     if (newValue != null) {
@@ -893,11 +880,15 @@ class _SurahReaderScreenState extends State<SurahReaderScreen>
                                   width: 170,
                                   child: DropdownButton<String>(
                                     isExpanded: true,
-                                    value:
-                                        widget.storage.getString(
-                                          'default_reciter',
-                                          defaultValue: 'ar.alafasy',
-                                        ),
+                                    value: (() {
+                                      final cur = widget.storage.getString(
+                                        'default_reciter',
+                                        defaultValue: 'ar.alafasy',
+                                      );
+                                      return availableReciters.any((r) => r.id == cur)
+                                          ? cur
+                                          : 'ar.alafasy';
+                                    })(),
                                     dropdownColor: theme.cardColor,
                                     underline: const SizedBox(),
                                     icon: const Icon(

@@ -101,12 +101,10 @@ void main() {
   });
 
   group('TafsirEdition bundled & download service tests', () {
-    test('all availableTafsirs are marked as bundled offline', () {
-      expect(availableTafsirs.length, 8);
-      for (final edition in availableTafsirs) {
-        expect(edition.isBundled, isTrue,
-            reason: '${edition.identifier} must be bundled');
-      }
+    test('availableTafsirs has accurate bundled and online editions', () {
+      expect(availableTafsirs.length, 9);
+      final bundled = availableTafsirs.where((e) => e.isBundled).map((e) => e.identifier).toSet();
+      expect(bundled, containsAll(['ar.muyassar', 'ar.jalalayn', 'ar.saddi', 'en.ibnkathir']));
     });
 
     test('cancelTranslationDownload resets downloading state', () {
@@ -161,32 +159,41 @@ void main() {
       expect(cleanTranslationText(''), '');
     });
 
-    test('deduplicated Riwayat scripts and aliased bundled Tafsir assets load cleanly', () async {
+    test('authentic Riwayat scripts and bundled compressed Tafsir assets load cleanly', () async {
       TestWidgetsFlutterBinding.ensureInitialized();
 
       for (final script in const [
-        'qaloon',
         'warsh',
-        'bazzi',
-        'duri',
-        'hisham',
-        'ibn-dhakwan',
-        'qunbul',
+        'qaloon',
         'shuba',
+        'duri',
         'susi',
+        'bazzi',
+        'qunbul',
       ]) {
         final ayahs = await LocalQuranService.getSurahAyahs(1, script);
         expect(ayahs, hasLength(7), reason: '$script must load Al-Fatihah');
       }
 
+      // Verify Qira'at are distinct genuine scripts, never duplicates
+      final qaloon1 = await LocalQuranService.getSurahAyahs(1, 'qaloon');
+      final shuba1 = await LocalQuranService.getSurahAyahs(1, 'shuba');
+      final susi1 = await LocalQuranService.getSurahAyahs(1, 'susi');
+      expect(qaloon1[3].text, isNot(equals(shuba1[3].text)));
+      expect(susi1[3].text, contains('مَّلِكِ'));
+
       for (final edition in availableTafsirs.where(
-        (e) => e.identifier != 'ar.muyassar',
+        (e) => e.isBundled && e.identifier != 'ar.muyassar',
       )) {
         final assetId = ApiService.resolveBundledTafsirAssetId(edition.identifier);
-        final raw = await rootBundle.loadString('assets/tafsir/$assetId.json');
+        final bytes = await rootBundle.load('assets/tafsir/$assetId.json.gz');
+        final raw = utf8.decode(gzip.decode(bytes.buffer.asUint8List()));
         final decoded = jsonDecode(raw) as Map<String, dynamic>;
+        final surah1 = decoded.containsKey('_map')
+            ? decoded['_map']['1']
+            : decoded['1'];
         expect(
-          decoded['1'],
+          surah1,
           isA<Map<String, dynamic>>(),
           reason: '${edition.identifier} ($assetId) must contain Surah 1',
         );

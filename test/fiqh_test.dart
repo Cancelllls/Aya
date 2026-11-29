@@ -180,6 +180,22 @@ void main() {
       expect(find.text('EN'), findsOneWidget);
     });
 
+    testWidgets('ZakatCalculatorScreen does not falsely declare Nisab reached when prices are 0', (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: ZakatCalculatorScreen(isEnglish: true),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField).first, '10000');
+      await tester.pumpAndSettle();
+
+      expect(find.text('Nisab Reached'), findsNothing);
+      expect(find.text('Enter Gold/Silver Price'), findsOneWidget);
+      expect(find.text('0.00'), findsOneWidget);
+    });
+
     testWidgets('ZakatCalculatorScreen renders Arabic when isEnglish is false', (tester) async {
       await tester.pumpWidget(
         const MaterialApp(

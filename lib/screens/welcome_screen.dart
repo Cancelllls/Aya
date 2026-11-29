@@ -439,8 +439,8 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                       ? 'القرآن الكريم'
                       : 'Holy Quran',
                   description: TranslationService.isArabic
-                      ? 'تلاوة مع ١٠ قراءات مختلفة وتفسير ميسر وتحفيظ آية.'
-                      : 'Read with 10 Qira\'at, tafsir, and verse-by-verse memorization.',
+                      ? 'تلاوة بـ ٨ قراءات موثقة وتفسير ميسر وتحفيظ آية بآية.'
+                      : 'Read with 8 Qira\'at, tafsir, and verse-by-verse memorization.',
                 ),
                 const SizedBox(height: 14),
                 _buildFeatureRow(

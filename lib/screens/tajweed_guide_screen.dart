@@ -182,11 +182,97 @@ class TajweedGuideScreen extends StatelessWidget {
                         color: theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.85),
                       ),
                     ),
+                    if (info.exampleAr.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: info.color.withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          info.exampleAr,
+                          textDirection: TextDirection.rtl,
+                          style: TextStyle(
+                            fontFamily: 'Amiri',
+                            fontSize: 18,
+                            color: info.color,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
             );
           }),
+          const SizedBox(height: 12),
+          Text(
+            isArabic ? 'أحكام إضافية (دون تلوين)' : 'Additional Uncolored Rules',
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.bold,
+              color: theme.textTheme.titleLarge?.color,
+            ),
+          ),
+          const SizedBox(height: 10),
+          _buildStaticRuleCard(
+            theme: theme,
+            titleAr: 'الإظهار الحلقي',
+            titleEn: 'Izhar Halqi',
+            descAr: 'نطق النون الساكنة أو التنوين نطقاً واضحاً دون غنة زائدة عند الحروف الستة (ء هـ ع ح غ خ)، نحو: مَنْ آمَنَ • عَلِيمٌ حَكِيمٌ.',
+            descEn: 'Pronouncing Nun Sakinah or Tanween clearly without extra Ghunnah before the 6 throat letters (ء هـ ع ح غ خ), e.g., مَنْ آمَنَ.',
+          ),
+          _buildStaticRuleCard(
+            theme: theme,
+            titleAr: 'أحكام الميم الساكنة',
+            titleEn: 'Mim Sakinah Rules',
+            descAr: '١) إخفاء شفوي عند (ب): تَرْمِيهِم بِحِجَارَةٍ • ٢) إدغام مثلين عند (م): لَهُم مَّغْفِرَةٌ • ٣) إظهار شفوي عند بقية الحروف (وأشده عند الفاء والواو).',
+            descEn: '1) Ikhfa Shafawi before (ب) • 2) Idgham Mithlayn before (م) • 3) Izhar Shafawi before the remaining letters (especially clear before ف and و).',
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStaticRuleCard({
+    required ThemeData theme,
+    required String titleAr,
+    required String titleEn,
+    required String descAr,
+    required String descEn,
+  }) {
+    final isArabic = TranslationService.isArabic;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: theme.cardColor,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: theme.dividerColor.withValues(alpha: 0.25)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            isArabic ? titleAr : titleEn,
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.bold,
+              color: theme.textTheme.bodyLarge?.color,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            isArabic ? descAr : descEn,
+            style: TextStyle(
+              fontSize: 13,
+              height: 1.5,
+              color: theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.85),
+            ),
+          ),
         ],
       ),
     );

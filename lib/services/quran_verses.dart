@@ -46,8 +46,8 @@ class QuranVersesData {
     PredefinedVerse(
       surahNumber: 2,
       ayahNumber: 286,
-      arabic: "لَا يُكَلِّفُ اللَّهُ نَفْسًا إِلَّا وُسْعَهَا",
-      translation: "Allah does not burden a soul beyond that it can bear.",
+      arabic: "لَا يُكَلِّفُ اللَّهُ نَفْسًا إِلَّا وُسْعَهَا...",
+      translation: "Allah does not burden a soul beyond that it can bear...",
       surahNameAr: "البقرة",
       surahNameEn: "Al-Baqarah",
     ),
@@ -55,9 +55,9 @@ class QuranVersesData {
       surahNumber: 2,
       ayahNumber: 186,
       arabic:
-          "وَإِذَا سَأَلَكَ عِبَادِي عَنِّي فَإِنِّي قَرِيبٌ ۖ أُجِيبُ دَعْوَةَ الدَّاعِ إِذَا دَعَانِ",
+          "وَإِذَا سَأَلَكَ عِبَادِي عَنِّي فَإِنِّي قَرِيبٌ ۖ أُجِيبُ دَعْوَةَ الدَّاعِ إِذَا دَعَانِ...",
       translation:
-          "And when My servants ask you concerning Me - indeed I am near. I respond to the invocation of the supplicant when he calls upon Me.",
+          "And when My servants ask you concerning Me - indeed I am near. I respond to the invocation of the supplicant when he calls upon Me...",
       surahNameAr: "البقرة",
       surahNameEn: "Al-Baqarah",
     ),
@@ -65,35 +65,35 @@ class QuranVersesData {
       surahNumber: 39,
       ayahNumber: 53,
       arabic:
-          "لَا تَقْنَطُوا مِن رَّحْمَةِ اللَّهِ ۚ إِنَّ اللَّهَ يَغْفِرُ الذُّنُوبَ جَمِيعًا",
+          "...لَا تَقْنَطُوا مِن رَّحْمَةِ اللَّهِ ۚ إِنَّ اللَّهَ يَغْفِرُ الذُّنُوبَ جَمِيعًا...",
       translation:
-          "Do not despair of the mercy of Allah. Indeed, Allah forgives all sins.",
+          "...Do not despair of the mercy of Allah. Indeed, Allah forgives all sins...",
       surahNameAr: "الزمر",
       surahNameEn: "Az-Zumar",
     ),
     PredefinedVerse(
       surahNumber: 13,
       ayahNumber: 28,
-      arabic: "أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ",
+      arabic: "...أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ",
       translation:
-          "Unquestionably, by the remembrance of Allah hearts are assured.",
+          "...Unquestionably, by the remembrance of Allah hearts are assured.",
       surahNameAr: "الرعد",
       surahNameEn: "Ar-Ra'd",
     ),
     PredefinedVerse(
       surahNumber: 14,
       ayahNumber: 7,
-      arabic: "لَئِن شَكَرْتُمْ لَأَزِيدَنَّكُمْ",
+      arabic: "...لَئِن شَكَرْتُمْ لَأَزِيدَنَّكُمْ...",
       translation:
-          "If you are grateful, I will surely increase you [in favor].",
+          "...If you are grateful, I will surely increase you [in favor]...",
       surahNameAr: "إبراهيم",
       surahNameEn: "Ibrahim",
     ),
     PredefinedVerse(
       surahNumber: 20,
       ayahNumber: 46,
-      arabic: "لَا تَخَافَا ۖ إِنَّنِي مَعَكُمَا أَسْمَعُ وَأَرَىٰ",
-      translation: "Fear not. Indeed, I am with you both; I hear and I see.",
+      arabic: "...لَا تَخَافَا ۖ إِنَّنِي مَعَكُمَا أَسْمَعُ وَأَرَىٰ",
+      translation: "...Fear not. Indeed, I am with you both; I hear and I see.",
       surahNameAr: "طه",
       surahNameEn: "Taha",
     ),
@@ -110,18 +110,18 @@ class QuranVersesData {
     PredefinedVerse(
       surahNumber: 65,
       ayahNumber: 3,
-      arabic: "وَمَن يَتَوَكَّلْ عَلَى اللَّهِ فَهُوَ حَسْبُهُ",
+      arabic: "...وَمَن يَتَوَكَّلْ عَلَى اللَّهِ فَهُوَ حَسْبُهُ...",
       translation:
-          "And whoever relies upon Allah - then He is sufficient for him.",
+          "...And whoever relies upon Allah - then He is sufficient for him...",
       surahNameAr: "الطلاق",
       surahNameEn: "At-Talaq",
     ),
     PredefinedVerse(
       surahNumber: 40,
       ayahNumber: 60,
-      arabic: "وَقَالَ رَبُّكُمُ ادْعُونِي أَسْتَجِبْ لَكُمْ",
+      arabic: "وَقَالَ رَبُّكُمُ ادْعُونِي أَسْتَجِبْ لَكُمْ...",
       translation:
-          "And your Lord says, \"Call upon Me; I will respond to you.\"",
+          "And your Lord says, \"Call upon Me; I will respond to you...\"",
       surahNameAr: "غافر",
       surahNameEn: "Ghafir",
     ),
@@ -139,9 +139,9 @@ class QuranVersesData {
       surahNumber: 17,
       ayahNumber: 82,
       arabic:
-          "وَنُنَزِّلُ مِنَ الْقُرْآنِ مَا هُوَ شِفَاءٌ وَرَحْمَةٌ لِّلْمُؤْمِنِينَ",
+          "وَنُنَزِّلُ مِنَ الْقُرْآنِ مَا هُوَ شِفَاءٌ وَرَحْمَةٌ لِّلْمُؤْمِنِينَ...",
       translation:
-          "And We send down of the Quran that which is healing and mercy for the believers.",
+          "And We send down of the Quran that which is healing and mercy for the believers...",
       surahNameAr: "الإسراء",
       surahNameEn: "Al-Isra",
     ),
@@ -149,9 +149,9 @@ class QuranVersesData {
       surahNumber: 21,
       ayahNumber: 87,
       arabic:
-          "لَّا إِلَٰهَ إِلَّا أَنتَ سُبْحَانَكَ إِنِّي كُنتُ مِنَ الظَّالِمِينَ",
+          "...لَا إِلَٰهَ إِلَّا أَنتَ سُبْحَانَكَ إِنِّي كُنتُ مِنَ الظَّالِمِينَ",
       translation:
-          "There is no deity except You; exalted are You. Indeed, I have been of the wrongdoers.",
+          "...There is no deity except You; exalted are You. Indeed, I have been of the wrongdoers.",
       surahNameAr: "الأنبياء",
       surahNameEn: "Al-Anbya",
     ),
@@ -167,8 +167,8 @@ class QuranVersesData {
     PredefinedVerse(
       surahNumber: 50,
       ayahNumber: 16,
-      arabic: "وَنَحْنُ أَقْرَبُ إِلَيْهِ مِنْ حَبْلِ الْوَرِيدِ",
-      translation: "And We are closer to him than [his] jugular vein.",
+      arabic: "...وَنَحْنُ أَقْرَبُ إِلَيْهِ مِنْ حَبْلِ الْوَرِيدِ",
+      translation: "...And We are closer to him than [his] jugular vein.",
       surahNameAr: "ق",
       surahNameEn: "Qaf",
     ),
@@ -183,8 +183,8 @@ class QuranVersesData {
     PredefinedVerse(
       surahNumber: 57,
       ayahNumber: 4,
-      arabic: "وَهُوَ مَعَكُمْ أَيْنَ مَا كُنتُمْ",
-      translation: "And He is with you wherever you are.",
+      arabic: "...وَهُوَ مَعَكُمْ أَيْنَ مَا كُنتُمْ...",
+      translation: "...And He is with you wherever you are...",
       surahNameAr: "الحديد",
       surahNameEn: "Al-Hadid",
     ),
@@ -202,9 +202,9 @@ class QuranVersesData {
       surahNumber: 30,
       ayahNumber: 21,
       arabic:
-          "وَمِنْ آيَاتِهِ أَنْ خَلَقَ لَكُم مِّنْ أَنفُسِكُمْ أَزْوَاجًا لِّتَسْكُنُوا إِلَيْهَا وَجَعَلَ بَيْنَكُم مَّوَدَّةً وَرَحْمَةً",
+          "وَمِنْ آيَاتِهِ أَنْ خَلَقَ لَكُم مِّنْ أَنفُسِكُمْ أَزْوَاجًا لِّتَسْكُنُوا إِلَيْهَا وَجَعَلَ بَيْنَكُم مَّوَدَّةً وَرَحْمَةً...",
       translation:
-          "And of His signs is that He created for you from yourselves mates that you may find tranquility in them; and He placed between you affection and mercy.",
+          "And of His signs is that He created for you from yourselves mates that you may find tranquility in them; and He placed between you affection and mercy...",
       surahNameAr: "الروم",
       surahNameEn: "Ar-Rum",
     ),
@@ -222,9 +222,9 @@ class QuranVersesData {
       surahNumber: 49,
       ayahNumber: 10,
       arabic:
-          "إِنَّمَا الْمُؤْمِنُونَ إِخْوَةٌ فَأَصْلِحُوا بَيْنَ أَخَوَيْكُمْ",
+          "إِنَّمَا الْمُؤْمِنُونَ إِخْوَةٌ فَأَصْلِحُوا بَيْنَ أَخَوَيْكُمْ...",
       translation:
-          "The believers are but brothers, so make settlement between your brothers.",
+          "The believers are but brothers, so make settlement between your brothers...",
       surahNameAr: "الحجرات",
       surahNameEn: "Al-Hujurat",
     ),
@@ -232,18 +232,18 @@ class QuranVersesData {
       surahNumber: 49,
       ayahNumber: 12,
       arabic:
-          "يَا أَيُّهَا الَّذِينَ آمَنُوا اجْتَنِبُوا كَثِيرًا مِّنَ الظَّنِّ إِنَّ بَعْضَ الظَّنِّ إِثْمٌ",
+          "يَا أَيُّهَا الَّذِينَ آمَنُوا اجْتَنِبُوا كَثِيرًا مِّنَ الظَّنِّ إِنَّ بَعْضَ الظَّنِّ إِثْمٌ...",
       translation:
-          "O you who have believed, avoid much [negative] assumption. Indeed, some assumption is sin.",
+          "O you who have believed, avoid much [negative] assumption. Indeed, some assumption is sin...",
       surahNameAr: "الحجرات",
       surahNameEn: "Al-Hujurat",
     ),
     PredefinedVerse(
       surahNumber: 29,
       ayahNumber: 69,
-      arabic: "وَالَّذِينَ جَاهَدُوا فِينَا لَنَهْدِيَنَّهُمْ سُبُلَنَا",
+      arabic: "وَالَّذِينَ جَاهَدُوا فِينَا لَنَهْدِيَنَّهُمْ سُبُلَنَا...",
       translation:
-          "And those who strive for Us - We will surely guide them to Our ways.",
+          "And those who strive for Us - We will surely guide them to Our ways...",
       surahNameAr: "العنكبوت",
       surahNameEn: "Al-'Ankabut",
     ),
@@ -251,9 +251,9 @@ class QuranVersesData {
       surahNumber: 8,
       ayahNumber: 30,
       arabic:
-          "وَيَمْكُرُونَ وَيَمْكُرُ اللَّهُ ۖ وَاللَّهُ خَيْرُ الْمَاكِرِينَ",
+          "...وَيَمْكُرُونَ وَيَمْكُرُ اللَّهُ ۖ وَاللَّهُ خَيْرُ الْمَاكِرِينَ",
       translation:
-          "But they plan, and Allah plans. And Allah is the best of planners.",
+          "...But they plan, and Allah plans. And Allah is the best of planners.",
       surahNameAr: "الأنفال",
       surahNameEn: "Al-Anfal",
     ),
@@ -269,9 +269,9 @@ class QuranVersesData {
       surahNumber: 25,
       ayahNumber: 65,
       arabic:
-          "رَبَّنَا اصْرِفْ عَنَّا عَذَابَ جَهَنَّمَ ۖ إِنَّ عَذَابَهَا كَانَ غَرَامًا",
+          "...رَبَّنَا اصْرِفْ عَنَّا عَذَابَ جَهَنَّمَ ۖ إِنَّ عَذَابَهَا كَانَ غَرَامًا",
       translation:
-          "Our Lord, avert from us the punishment of Hell. Indeed, its punishment is ever adhering.",
+          "...Our Lord, avert from us the punishment of Hell. Indeed, its punishment is ever adhering.",
       surahNameAr: "الفرقان",
       surahNameEn: "Al-Furqan",
     ),
@@ -279,9 +279,9 @@ class QuranVersesData {
       surahNumber: 4,
       ayahNumber: 86,
       arabic:
-          "وَإِذَا حُيِّيتُم بِتَحِيَّةٍ فَحَيُّوا بِأَحْسَنَ مِنْهَا أَوْ رُدُّوهَا",
+          "وَإِذَا حُيِّيتُم بِتَحِيَّةٍ فَحَيُّوا بِأَحْسَنَ مِنْهَا أَوْ رُدُّوهَا...",
       translation:
-          "And when you are greeted with a greeting, greet with one better than it or return it.",
+          "And when you are greeted with a greeting, greet with one better than it or return it...",
       surahNameAr: "النساء",
       surahNameEn: "An-Nisa",
     ),
@@ -289,9 +289,9 @@ class QuranVersesData {
       surahNumber: 17,
       ayahNumber: 23,
       arabic:
-          "وَقَضَىٰ رَبُّكَ أَلَّا تَعْبُدُوا إِلَّا إِيَّاهُ وَبِالْوَالِدَيْنِ إِحْسَانًا",
+          "وَقَضَىٰ رَبُّكَ أَلَّا تَعْبُدُوا إِلَّا إِيَّاهُ وَبِالْوَالِدَيْنِ إِحْسَانًا...",
       translation:
-          "And your Lord has decreed that you not worship except Him, and to parents, good treatment.",
+          "And your Lord has decreed that you not worship except Him, and to parents, good treatment...",
       surahNameAr: "الإسراء",
       surahNameEn: "Al-Isra",
     ),
@@ -299,9 +299,9 @@ class QuranVersesData {
       surahNumber: 67,
       ayahNumber: 19,
       arabic:
-          "أَوَلَمْ يَرَوْا إِلَى الطَّيْرِ فَوْقَهُمْ صَافَّاتٍ وَيَقْبِضْنَ ۚ مَا يُمْسِكُهُنَّ إِلَّا الرَّحْمَٰنُ",
+          "أَوَلَمْ يَرَوْا إِلَى الطَّيْرِ فَوْقَهُمْ صَافَّاتٍ وَيَقْبِضْنَ ۚ مَا يُمْسِكُهُنَّ إِلَّا الرَّحْمَٰنُ...",
       translation:
-          "Do they not see the birds above them with wings outspread and [sometimes] folded? None holds them except the Most Merciful.",
+          "Do they not see the birds above them with wings outspread and [sometimes] folded? None holds them except the Most Merciful...",
       surahNameAr: "الملك",
       surahNameEn: "Al-Mulk",
     ),

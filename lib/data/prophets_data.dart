@@ -332,7 +332,7 @@ class ProphetsData {
           'قتل جالوت، وآتاه الله الملك والحكمة والزبور، وألان له الحديد، وكانت الجبال والطيور تسبح معه إذا رتل مزاميره.',
       summaryEn:
           'Felled the tyrant Goliath, blessed with kingship, wisdom, and the Psalms; iron was made pliable in his hands, and mountains glorified Allah alongside him.',
-      bookStartPage: 679,
+      bookStartPage: 669,
       bookEndPage: 697,
       bookStartPageEn: 144,
       bookEndPageEn: 149,
@@ -389,8 +389,8 @@ class ProphetsData {
           'صاحب إلياس وخلفه في بني إسرائيل، فضله الله على العالمين وجعله من الأخيار الأبرار.',
       summaryEn:
           'Companion and successor to Ilyas among the Children of Israel, favored by Allah and recorded among the foremost righteous servants.',
-      bookStartPage: 661,
-      bookEndPage: 678,
+      bookStartPage: 666,
+      bookEndPage: 668,
       bookStartPageEn: 139,
       bookEndPageEn: 140,
     ),

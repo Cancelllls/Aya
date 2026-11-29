@@ -39,12 +39,6 @@ extension SurahReaderData on _SurahReaderScreenState {
       case 'qunbul':
         riwayahId = 6;
         break;
-      case 'hisham':
-        riwayahId = 19;
-        break;
-      case 'ibn-dhakwan':
-        riwayahId = 16;
-        break;
     }
 
     if (mounted) {
@@ -152,12 +146,7 @@ extension SurahReaderData on _SurahReaderScreenState {
           tafsirEdition: tafsirEdition,
           translationEdition: translationEdition,
         );
-        for (int i = 0; i < list.length; i++) {
-          if (i < dbList.length) {
-            list[i].translation = dbList[i].translation;
-            list[i].tafseer = dbList[i].tafseer;
-          }
-        }
+        _alignTranslationsFromHafs(list, dbList, _currentSurah.number);
       }
       updateState(() {
         _ayahList = list;
@@ -201,6 +190,107 @@ extension SurahReaderData on _SurahReaderScreenState {
           ),
         );
       }
+    }
+  }
+
+  /// Normalizes Arabic consonantal skeleton for cross-Riwayah verse alignment.
+  static String _normConsonants(String s) {
+    return s
+        .replaceAll(RegExp(r'[\u064B-\u065F\u0670\u06D6-\u06ED\u0640\ufeff]'), '')
+        .replaceAll(RegExp(r'[أإآٱؤئء]'), 'ا')
+        .replaceAll('ة', 'ه')
+        .replaceAll('ى', 'ي')
+        .replaceAll(RegExp(r'[^ا-ي]'), '');
+  }
+
+  /// Aligns Hafs translations and tafsirs onto Qira'ah verses even where verse numbering differs (e.g. Warsh).
+  static void _alignTranslationsFromHafs(
+    List<Ayah> targetList,
+    List<Ayah> hafsList,
+    int surahNumber,
+  ) {
+    if (targetList.isEmpty || hafsList.isEmpty) return;
+    if (targetList.length == hafsList.length) {
+      for (int i = 0; i < targetList.length; i++) {
+        targetList[i].translation = hafsList[i].translation;
+        targetList[i].tafseer = hafsList[i].tafseer;
+      }
+      return;
+    }
+
+    // In Warsh Al-Fatihah, Ayah 1 begins with Al-Hamd (Hafs 1:2), because Basmalah is unnumbered.
+    final workingHafs = (surahNumber == 1 &&
+            hafsList.length > 1 &&
+            !Ayah.startsWithBasmalah(targetList.first.text))
+        ? hafsList.sublist(1)
+        : hafsList;
+
+    final hNorms = workingHafs.map((h) => _normConsonants(h.text)).toList();
+    final fullHafs = hNorms.join();
+    if (fullHafs.isEmpty) return;
+
+    final hRanges = <(int, int)>[];
+    int pos = 0;
+    for (final hn in hNorms) {
+      hRanges.add((pos, pos + hn.length));
+      pos += hn.length;
+    }
+
+    final tNorms = targetList.map((t) => _normConsonants(t.text)).toList();
+    final tTotal = tNorms.fold<int>(0, (sum, s) => sum + (s.isEmpty ? 1 : s.length));
+    int tPos = 0;
+    int searchFloor = 0;
+
+    for (int i = 0; i < targetList.length; i++) {
+      final wt = tNorms[i];
+      final keyLen = wt.length < 12 ? wt.length : 12;
+      final approx = ((tPos / (tTotal == 0 ? 1 : tTotal)) * fullHafs.length).round();
+      final startSearch = (approx - 80).clamp(searchFloor, fullHafs.length);
+
+      int idx = keyLen >= 4
+          ? fullHafs.indexOf(wt.substring(0, keyLen), startSearch)
+          : -1;
+      if (idx == -1 && wt.length >= 6) {
+        idx = fullHafs.indexOf(wt.substring(0, 6), startSearch);
+      }
+      if (idx == -1) {
+        idx = approx.clamp(0, fullHafs.length - 1);
+      }
+      searchFloor = idx;
+      final endIdx = (idx + wt.length).clamp(idx + 1, fullHafs.length);
+
+      final minOverlap = wt.length > 12 ? 4 : 1;
+      final matchedIndices = <int>[];
+      for (int k = 0; k < hRanges.length; k++) {
+        final (hStart, hEnd) = hRanges[k];
+        final overlap = (endIdx < hEnd ? endIdx : hEnd) - (idx > hStart ? idx : hStart);
+        if (overlap > minOverlap) {
+          matchedIndices.add(k);
+        }
+      }
+      if (matchedIndices.isEmpty) {
+        for (int k = 0; k < hRanges.length; k++) {
+          if (idx >= hRanges[k].$1 && idx < hRanges[k].$2) {
+            matchedIndices.add(k);
+            break;
+          }
+        }
+      }
+      if (matchedIndices.isEmpty) {
+        matchedIndices.add(hRanges.length - 1);
+      }
+
+      final transParts = <String>[];
+      final tafsirParts = <String>[];
+      for (final k in matchedIndices) {
+        final tr = workingHafs[k].translation.trim();
+        if (tr.isNotEmpty && !transParts.contains(tr)) transParts.add(tr);
+        final tf = workingHafs[k].tafseer.trim();
+        if (tf.isNotEmpty && !tafsirParts.contains(tf)) tafsirParts.add(tf);
+      }
+      targetList[i].translation = transParts.join(' ');
+      targetList[i].tafseer = tafsirParts.join('\n\n');
+      tPos += wt.isEmpty ? 1 : wt.length;
     }
   }
 }

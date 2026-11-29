@@ -138,20 +138,55 @@ class ApiService {
 
   /// Fetch a single Ayah's text and translation
 
-  /// Clean HTML tags and common entities from Tafsir text.
+  /// Clean HTML tags and common entities from Tafsir text without gluing adjacent words.
   static String _cleanTafsirHtml(String raw) {
-    return raw
-        .replaceAll(RegExp(r'<[^>]*>'), '')
+    final stripped = raw
+        .replaceAll(
+          RegExp(r'<sup[^>]*>.*?</sup>', caseSensitive: false, dotAll: true),
+          '',
+        )
+        .replaceAll(RegExp(r'<br\s*/?>', caseSensitive: false), '\n')
+        .replaceAll(
+          RegExp(
+            r'</(?:p|div|h[1-6]|li|blockquote|section|tr)>',
+            caseSensitive: false,
+          ),
+          '\n',
+        )
+        .replaceAll(RegExp(r'<[^>]*>'), ' ')
         .replaceAll('&quot;', '"')
         .replaceAll('&#39;', "'")
         .replaceAll('&apos;', "'")
         .replaceAll('&amp;', '&')
         .replaceAll('&lt;', '<')
         .replaceAll('&gt;', '>')
-        .replaceAll('&nbsp;', ' ')
+        .replaceAll('&nbsp;', ' ');
+    return stripped
+        .split('\n')
+        .map((line) => line.replaceAll(RegExp(r'[ \t]{2,}'), ' ').trim())
+        .where((line) => line.isNotEmpty)
+        .join('\n')
         .replaceAll(RegExp(r'\n{3,}'), '\n\n')
         .trim();
   }
+
+  /// Authoritative Quran.com / QDC tafsir resource IDs (verified via /resources/tafsirs).
+  static const Map<String, int> _tafsirResourceIds = {
+    'ar.muyassar': 16,
+    'ar.saddi': 91,
+    'ar.ibnkathir': 14,
+    'ar.qurtubi': 90,
+    'ar.waseet': 93,
+    'ar.baghawi': 94,
+    'en.ibnkathir': 169,
+    'en.maarif': 168,
+  };
+
+  static const Set<String> _bundledTafsirIds = {
+    'ar.jalalayn',
+    'ar.saddi',
+    'en.ibnkathir',
+  };
 
   /// Fetch tafsir text for a surah and merge into existing [ayahs] list.
   static Future<void> fetchTafsirForSurah(
@@ -172,14 +207,77 @@ class ApiService {
       return;
     }
 
-    // For other editions (e.g. en.ibnkathir, en.maududi):
+    if (_bundledTafsirIds.contains(tafsirEdition)) {
+      await _ensureBundledTafsirLoaded(tafsirEdition);
+      for (final a in ayahs) {
+        final txt = _lookupBundledTafsir(
+          tafsirEdition,
+          surahNumber,
+          a.numberInSurah,
+        );
+        if (txt.isNotEmpty) {
+          a.tafseer = txt;
+        }
+      }
+      if (tafsirEdition != 'en.ibnkathir' || surahNumber != 105) {
+        return;
+      }
+    }
+
+    // Online editions: check cached SQLite entries first, then try a single chapter request.
+    final missingAyahs = <Ayah>[];
     for (final a in ayahs) {
-      final text = await fetchTafsirTextForAyah(
+      final cached = await db.getExtraTafsir(
         tafsirEdition,
         surahNumber,
         a.numberInSurah,
       );
-      a.tafseer = text;
+      if (cached != null && cached.isNotEmpty) {
+        a.tafseer = cached;
+      } else {
+        missingAyahs.add(a);
+      }
+    }
+    if (missingAyahs.isEmpty || (tafsirEdition == 'en.ibnkathir' && surahNumber == 105)) {
+      return;
+    }
+
+    final tId = _tafsirResourceIds[tafsirEdition];
+    if (tId != null) {
+      try {
+        final url = Uri.parse(
+          'https://api.qurancdn.com/api/qdc/tafsirs/$tId/by_chapter/$surahNumber?per_page=300',
+        );
+        final res = await http.get(url).timeout(const Duration(seconds: 6));
+        if (res.statusCode == 200) {
+          final data = jsonDecode(res.body) as Map<String, dynamic>;
+          final items = data['tafsirs'] as List<dynamic>? ?? [];
+          final byAyah = <int, String>{};
+          for (final item in items) {
+            final vk = item['verse_key'] as String? ?? '';
+            final parts = vk.split(':');
+            if (parts.length == 2) {
+              final numAyah = int.tryParse(parts[1]);
+              final cleaned = _cleanTafsirHtml(item['text'] as String? ?? '');
+              if (numAyah != null && cleaned.isNotEmpty) {
+                byAyah[numAyah] = cleaned;
+              }
+            }
+          }
+          String lastText = '';
+          for (final a in ayahs) {
+            final t = byAyah[a.numberInSurah] ?? lastText;
+            if (byAyah.containsKey(a.numberInSurah)) {
+              lastText = byAyah[a.numberInSurah]!;
+            }
+            if (t.isNotEmpty) {
+              a.tafseer = t;
+              _setTafsirCache('$tafsirEdition:$surahNumber:${a.numberInSurah}', t);
+              await db.saveExtraTafsir(tafsirEdition, surahNumber, a.numberInSurah, t);
+            }
+          }
+        }
+      } catch (_) {}
     }
   }
 
@@ -195,35 +293,62 @@ class ApiService {
     _tafsirMemoryCache[key] = text;
   }
 
-  /// Resolves bundled tafsir asset IDs where equivalent editions share a JSON file.
-  static String resolveBundledTafsirAssetId(String editionId) =>
-      editionId == 'ar.miqbas' ? 'ar.waseet' : editionId;
+  static String resolveBundledTafsirAssetId(String editionId) => editionId;
+
+  static Future<void> _ensureBundledTafsirLoaded(String editionId) async {
+    final effectiveId = resolveBundledTafsirAssetId(editionId);
+    if (_bundledTafsirAssetCache.containsKey(effectiveId)) return;
+    try {
+      if (_bundledTafsirAssetCache.length >= _maxBundledTafsirAssetEntries) {
+        _bundledTafsirAssetCache.remove(_bundledTafsirAssetCache.keys.first);
+      }
+      String jsonStr;
+      try {
+        final bytes = await rootBundle.load('assets/tafsir/$effectiveId.json.gz');
+        jsonStr = utf8.decode(gzip.decode(bytes.buffer.asUint8List()));
+      } catch (_) {
+        jsonStr = await rootBundle.loadString('assets/tafsir/$effectiveId.json');
+      }
+      _bundledTafsirAssetCache[effectiveId] =
+          jsonDecode(jsonStr) as Map<String, dynamic>;
+    } catch (_) {}
+  }
+
+  static String _lookupBundledTafsir(
+    String editionId,
+    int surahNumber,
+    int ayahNumber,
+  ) {
+    final effectiveId = resolveBundledTafsirAssetId(editionId);
+    final root = _bundledTafsirAssetCache[effectiveId];
+    if (root == null) return '';
+
+    final pool = root['_pool'] as List<dynamic>?;
+    final map = root['_map'] as Map<String, dynamic>?;
+    if (pool != null && map != null) {
+      final surahMap = map[surahNumber.toString()] as Map<String, dynamic>?;
+      final idx = surahMap?[ayahNumber.toString()] as int?;
+      if (idx != null && idx >= 0 && idx < pool.length) {
+        return (pool[idx] as String? ?? '').trim();
+      }
+      return '';
+    }
+
+    final surahData = root[surahNumber.toString()] as Map<String, dynamic>?;
+    if (surahData != null) {
+      return (surahData[ayahNumber.toString()] as String? ?? '').trim();
+    }
+    return '';
+  }
 
   static Future<String> _loadFromBundledTafsirAsset(
     String editionId,
     int surahNumber,
     int ayahNumber,
   ) async {
-    try {
-      final effectiveId = resolveBundledTafsirAssetId(editionId);
-      if (!_bundledTafsirAssetCache.containsKey(effectiveId)) {
-        if (_bundledTafsirAssetCache.length >= _maxBundledTafsirAssetEntries) {
-          _bundledTafsirAssetCache.remove(_bundledTafsirAssetCache.keys.first);
-        }
-        final jsonStr = await rootBundle.loadString(
-          'assets/tafsir/$effectiveId.json',
-        );
-        _bundledTafsirAssetCache[effectiveId] =
-            jsonDecode(jsonStr) as Map<String, dynamic>;
-      }
-      final surahData =
-          _bundledTafsirAssetCache[effectiveId]?[surahNumber.toString()]
-              as Map<String, dynamic>?;
-      if (surahData != null) {
-        return (surahData[ayahNumber.toString()] as String? ?? '').trim();
-      }
-    } catch (_) {}
-    return '';
+    if (!_bundledTafsirIds.contains(editionId)) return '';
+    await _ensureBundledTafsirLoaded(editionId);
+    return _lookupBundledTafsir(editionId, surahNumber, ayahNumber);
   }
 
   /// Fetch specific Tafsir text for a single Ayah given an edition ID.
@@ -248,7 +373,7 @@ class ApiService {
       }
     }
 
-    // 2. Check bundled local asset JSON (assets/tafsir/$editionId.json)
+    // 2. Check bundled compressed Tafsir asset (ar.jalalayn, ar.saddi, en.ibnkathir)
     final assetText = await _loadFromBundledTafsirAsset(
       editionId,
       surahNumber,
@@ -257,6 +382,11 @@ class ApiService {
     if (assetText.isNotEmpty) {
       _setTafsirCache(cacheKey, assetText);
       return assetText;
+    }
+
+    // QDC upstream incorrectly serves Surah Al-Humazah under Surah 105 in en.ibnkathir.
+    if (editionId == 'en.ibnkathir' && surahNumber == 105) {
+      return 'Surah Al-Fil abridged commentary is unavailable in this English edition.';
     }
 
     // 3. Check offline extra_tafsirs SQLite cache table
@@ -270,39 +400,43 @@ class ApiService {
       return offlineText;
     }
 
-    // 4. Fetch on-demand from Quran.com API with auto-caching into SQLite
-    final tafsirMap = {
-      'ar.muyassar': 16,
-      'ar.jalalayn': 91,
-      'ar.qurtubi': 90,
-      'ar.miqbas': 93,
-      'ar.waseet': 94,
-      'ar.baghawi': 94,
-      'en.ibnkathir': 169,
-      'en.jalalayn': 171,
-      'en.maududi': 168,
-    };
+    // 4. Fetch on-demand from authoritative API with auto-caching into SQLite
     final isEnglishEdition = editionId.startsWith('en.');
-    final tId = tafsirMap[editionId] ?? (isEnglishEdition ? 169 : 16);
-
     try {
-      final url = Uri.parse(
-        'https://api.quran.com/api/v4/tafsirs/$tId/by_ayah/$surahNumber:$ayahNumber',
-      );
-      final res = await http.get(url).timeout(const Duration(seconds: 5));
-      if (res.statusCode == 200) {
-        final data = jsonDecode(res.body);
-        final rawText = data['tafsir']?['text'] as String? ?? '';
-        final cleanText = _cleanTafsirHtml(rawText);
-        if (cleanText.isNotEmpty) {
-          _setTafsirCache(cacheKey, cleanText);
-          await db.saveExtraTafsir(
-            editionId,
-            surahNumber,
-            ayahNumber,
-            cleanText,
-          );
-          return cleanText;
+      if (editionId == 'ar.jalalayn') {
+        final url = Uri.parse(
+          'https://api.alquran.cloud/v1/ayah/$surahNumber:$ayahNumber/ar.jalalayn',
+        );
+        final res = await http.get(url).timeout(const Duration(seconds: 5));
+        if (res.statusCode == 200) {
+          final data = jsonDecode(res.body);
+          final cleanText = _cleanTafsirHtml(data['data']?['text'] as String? ?? '');
+          if (cleanText.isNotEmpty) {
+            _setTafsirCache(cacheKey, cleanText);
+            await db.saveExtraTafsir(editionId, surahNumber, ayahNumber, cleanText);
+            return cleanText;
+          }
+        }
+      } else {
+        final tId = _tafsirResourceIds[editionId] ?? (isEnglishEdition ? 169 : 16);
+        final url = Uri.parse(
+          'https://api.qurancdn.com/api/qdc/tafsirs/$tId/by_ayah/$surahNumber:$ayahNumber',
+        );
+        final res = await http.get(url).timeout(const Duration(seconds: 5));
+        if (res.statusCode == 200) {
+          final data = jsonDecode(res.body);
+          final rawText = data['tafsir']?['text'] as String? ?? '';
+          final cleanText = _cleanTafsirHtml(rawText);
+          if (cleanText.isNotEmpty) {
+            _setTafsirCache(cacheKey, cleanText);
+            await db.saveExtraTafsir(
+              editionId,
+              surahNumber,
+              ayahNumber,
+              cleanText,
+            );
+            return cleanText;
+          }
         }
       }
     } catch (_) {}
@@ -490,6 +624,35 @@ class ApiService {
   }
 
   // ─── Audio URLs ────────────────────────────────────────────────────────
+  static const Map<String, String> _everyAyahFolders = {
+    'ar.saadalghamidi': 'Ghamadi_40kbps',
+    'ar.ibrahimakhbar': 'Ibrahim_Akhdar_32kbps',
+    'ar.muhammadjibreel': 'Muhammad_Jibreel_128kbps',
+    'ar.alqasim': 'Muhsin_Al_Qasim_192kbps',
+    'ar.husarymuallim': 'Husary_Muallim_128kbps',
+    'ar.abdulbasitmujawwad': 'Abdul_Basit_Mujawwad_128kbps',
+    'ar.minshawimujawwad': 'Minshawy_Mujawwad_192kbps',
+    'warsh.dosary': 'warsh/warsh_ibrahim_aldosary_128kbps',
+    'warsh.yassin': 'warsh/warsh_yassin_al_jazaery_64kbps',
+  };
+
+  static const Map<String, String> _islamicNetworkAlias = {
+    'ar.sudais': 'ar.abdurrahmaansudais',
+    'ar.abdulbasitmurattal': 'ar.abdulsamad',
+    'ar.shatri': 'ar.shaatree',
+    'ar.rifai': 'ar.hanirifai',
+  };
+
+  /// Reciters hosted only at 64 kbps on cdn.islamic.network (128 returns 403).
+  static const Set<String> _islamicNetwork64 = {
+    'ar.abdurrahmaansudais',
+    'ar.abdulsamad',
+    'ar.hanirifai',
+    'ar.saoodshuraym',
+    'ar.aymanswoaid',
+    'ar.abdulbasitmurattal',
+  };
+
   static String buildAyahAudioUrl(
     int globalAyahNumber,
     int surahNumber,
@@ -498,10 +661,52 @@ class ApiService {
     String quranScriptType = 'hafs',
   }) {
     if (reciter.startsWith('mp3quran_server_')) {
-      return ''; // Not supported
+      return '';
     }
-    return 'https://cdn.islamic.network/quran/audio/128/$reciter/$globalAyahNumber.mp3';
+    final everyAyahFolder = _everyAyahFolders[reciter];
+    if (everyAyahFolder != null) {
+      final s3 = surahNumber.toString().padLeft(3, '0');
+      final a3 = ayahNumberInSurah.toString().padLeft(3, '0');
+      return 'https://everyayah.com/data/$everyAyahFolder/$s3$a3.mp3';
+    }
+    final networkId = _islamicNetworkAlias[reciter] ?? reciter;
+    final bitrate = _islamicNetwork64.contains(reciter) ||
+            _islamicNetwork64.contains(networkId)
+        ? 64
+        : 128;
+    return 'https://cdn.islamic.network/quran/audio/$bitrate/$networkId/$globalAyahNumber.mp3';
   }
+
+  /// Authoritative full-surah MP3 templates (`{n}` = surah number, `{nnn}` = 3-digit padded).
+  static const Map<String, String> _surahAudioTemplates = {
+    'ar.alafasy': 'https://download.quranicaudio.com/qdc/mishari_al_afasy/murattal/{n}.mp3',
+    'ar.abdurrahmaansudais': 'https://download.quranicaudio.com/qdc/abdurrahmaan_as_sudais/murattal/{n}.mp3',
+    'ar.sudais': 'https://download.quranicaudio.com/qdc/abdurrahmaan_as_sudais/murattal/{n}.mp3',
+    'ar.mahermuaiqly': 'https://server12.mp3quran.net/maher/{nnn}.mp3',
+    'ar.saadalghamidi': 'https://server7.mp3quran.net/s_gmd/{nnn}.mp3',
+    'ar.abdullahbasfar': 'https://download.quranicaudio.com/quran/abdullaah_basfar/{nnn}.mp3',
+    'ar.abdulsamad': 'https://download.quranicaudio.com/qdc/abdul_baset/murattal/{n}.mp3',
+    'ar.abdulbasitmurattal': 'https://download.quranicaudio.com/qdc/abdul_baset/murattal/{n}.mp3',
+    'ar.abdulbasitmujawwad': 'https://download.quranicaudio.com/qdc/abdul_baset/mujawwad/{n}.mp3',
+    'ar.shaatree': 'https://download.quranicaudio.com/qdc/abu_bakr_shatri/murattal/{n}.mp3',
+    'ar.shatri': 'https://download.quranicaudio.com/qdc/abu_bakr_shatri/murattal/{n}.mp3',
+    'ar.ahmedajamy': 'https://server10.mp3quran.net/ajm/{nnn}.mp3',
+    'ar.hanirifai': 'https://download.quranicaudio.com/qdc/hani_ar_rifai/murattal/{n}.mp3',
+    'ar.rifai': 'https://download.quranicaudio.com/qdc/hani_ar_rifai/murattal/{n}.mp3',
+    'ar.husary': 'https://download.quranicaudio.com/qdc/khalil_al_husary/murattal/{n}.mp3',
+    'ar.husarymuallim': 'https://download.quranicaudio.com/qdc/khalil_al_husary/muallim/{n}.mp3',
+    'ar.husarymujawwad': 'https://download.quranicaudio.com/quran/mahmood_khaleel_al-husaree_iza3a/{nnn}.mp3',
+    'ar.hudhaify': 'https://download.quranicaudio.com/quran/huthayfi/{nnn}.mp3',
+    'ar.ibrahimakhbar': 'https://download.quranicaudio.com/quran/ibrahim_al_akhdar/{nnn}.mp3',
+    'ar.muhammadayyoub': 'https://download.quranicaudio.com/quran/muhammad_ayyoob/{nnn}.mp3',
+    'ar.ayyoub': 'https://download.quranicaudio.com/quran/muhammad_ayyoob/{nnn}.mp3',
+    'ar.muhammadjibreel': 'https://download.quranicaudio.com/quran/muhammad_jibreel/complete/{nnn}.mp3',
+    'ar.minshawi': 'https://download.quranicaudio.com/qdc/siddiq_minshawi/murattal/{n}.mp3',
+    'ar.minshawimujawwad': 'https://download.quranicaudio.com/quran/minshawi_mujawwad/{nnn}.mp3',
+    'ar.saoodshuraym': 'https://download.quranicaudio.com/qdc/saud_ash-shuraym/murattal/{n}.mp3',
+    'ar.alqasim': 'https://download.quranicaudio.com/quran/abdul_muhsin_alqasim/{nnn}.mp3',
+    'ar.aymanswoaid': 'https://server15.mp3quran.net/a-rushdi/Almusshaf-Al-Mo-lim/{nnn}.mp3',
+  };
 
   static String buildSurahAudioUrl(
     int surahNumber, {
@@ -514,6 +719,13 @@ class ApiService {
           ? '$server$formattedNumber.mp3'
           : '$server/$formattedNumber.mp3';
     }
-    return 'https://cdn.islamic.network/quran/audio/128/$reciter/$surahNumber.mp3';
+    final pad3 = surahNumber.toString().padLeft(3, '0');
+    final template = _surahAudioTemplates[reciter];
+    if (template != null) {
+      return template
+          .replaceAll('{nnn}', pad3)
+          .replaceAll('{n}', surahNumber.toString());
+    }
+    return 'https://cdn.islamic.network/quran/audio-surah/128/$reciter/$surahNumber.mp3';
   }
 }

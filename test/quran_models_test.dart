@@ -26,6 +26,17 @@ void main() {
       expect(s.startingJuz, 30);
     });
 
+    test('startingHizb matches canonical Hizb boundaries', () {
+      expect(Surah.startingHizbFor(3), 5);
+      expect(Surah.startingHizbFor(6), 13);
+      expect(Surah.startingHizbFor(20), 32);
+      expect(Surah.startingHizbFor(22), 34);
+      expect(Surah.startingHizbFor(32), 42);
+      expect(Surah.startingHizbFor(55), 54);
+      expect(Surah.startingHizbFor(71), 57);
+      expect(Surah.startingHizbFor(87), 60);
+    });
+
     test('Surah 114 is An-Nas', () {
       final s = Surah(number: 114, name: 'الناس', englishName: 'An-Nas',
           englishNameTranslation: 'Mankind', numberOfAyahs: 6,
@@ -63,8 +74,8 @@ void main() {
   });
 
   group('ReciterInfo', () {
-    test('availableReciters has 17 entries', () {
-      expect(availableReciters, hasLength(17));
+    test('availableReciters has 19 verified entries', () {
+      expect(availableReciters, hasLength(19));
     });
 
     test('first reciter is Alafasy', () {
@@ -81,8 +92,8 @@ void main() {
   });
 
   group('TafsirEdition', () {
-    test('availableTafsirs has 8 editions', () {
-      expect(availableTafsirs, hasLength(8));
+    test('availableTafsirs has 9 verified editions', () {
+      expect(availableTafsirs, hasLength(9));
     });
 
     test('first is Al-Muyassar', () {

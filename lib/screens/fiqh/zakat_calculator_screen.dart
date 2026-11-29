@@ -55,9 +55,9 @@ class _ZakatCalculatorScreenState extends State<ZakatCalculatorScreen> {
 
   double get _goldValue {
     final grams = _parse(_goldGramsController);
-    final price = _parse(_goldPriceController);
+    final price24k = _parse(_goldPriceController);
     final purityMultiplier = _selectedGoldKarat / 24.0;
-    return grams * price * purityMultiplier;
+    return grams * price24k * purityMultiplier;
   }
 
   double get _silverValue {
@@ -74,13 +74,20 @@ class _ZakatCalculatorScreenState extends State<ZakatCalculatorScreen> {
     return total > 0 ? total : 0.0;
   }
 
+  bool get _isUsingSilverNisab {
+    final goldPrice = _parse(_goldPriceController);
+    final silverPrice = _parse(_silverPriceController);
+    if (goldPrice <= 0 && silverPrice > 0) return true;
+    return false;
+  }
+
   double get _nisabThreshold {
     final goldPrice = _parse(_goldPriceController);
-    // Standard gold Nisab is 85 grams of 24k gold
+    // Standard gold Nisab is 85 grams of pure 24k gold
     if (goldPrice > 0) {
       return 85.0 * goldPrice;
     }
-    // Fallback if silver price is provided: 595 grams of silver
+    // Fallback if only silver price is provided: 595 grams of pure silver
     final silverPrice = _parse(_silverPriceController);
     if (silverPrice > 0) {
       return 595.0 * silverPrice;
@@ -89,7 +96,8 @@ class _ZakatCalculatorScreenState extends State<ZakatCalculatorScreen> {
   }
 
   bool get _isNisabReached {
-    if (_nisabThreshold <= 0) return _netWealth > 0;
+    // Never declare Nisab reached when no Gold or Silver reference price has been entered.
+    if (_nisabThreshold <= 0) return false;
     return _netWealth >= _nisabThreshold;
   }
 
@@ -242,7 +250,7 @@ Calculated via Aya App
                     Expanded(
                       child: _buildNumberField(
                         controller: _goldPriceController,
-                        label: isArabic ? 'سعر غرام الذهب' : 'Gold Price / g',
+                        label: isArabic ? 'سعر غرام الذهب (عيار 24)' : 'Gold Price / g (24k)',
                         theme: theme,
                         isArabic: isArabic,
                       ),
@@ -406,9 +414,11 @@ Calculated via Aya App
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
-                  _isNisabReached && _netWealth > 0
-                      ? (isArabic ? 'بلغ النصاب' : 'Nisab Reached')
-                      : (isArabic ? 'دون النصاب' : 'Below Nisab'),
+                  _nisabThreshold <= 0 && _netWealth > 0
+                      ? (isArabic ? 'أدخل سعر الذهب/الفضة' : 'Enter Gold/Silver Price')
+                      : (_isNisabReached && _netWealth > 0
+                          ? (isArabic ? 'بلغ النصاب' : 'Nisab Reached')
+                          : (isArabic ? 'دون النصاب' : 'Below Nisab')),
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.bold,
@@ -430,6 +440,15 @@ Calculated via Aya App
               letterSpacing: 0.5,
             ),
           ),
+          if (_nisabThreshold <= 0 && _netWealth > 0) ...[
+            const SizedBox(height: 6),
+            Text(
+              isArabic
+                  ? 'ملاحظة: أدخل سعر غرام الذهب (عيار 24) أو الفضة لتحديد النصاب بدقة.'
+                  : 'Note: Enter the 24k gold or silver price per gram to calculate the Nisab threshold.',
+              style: const TextStyle(color: Colors.amberAccent, fontSize: 12),
+            ),
+          ],
           const Divider(color: Colors.white24, height: 24),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -454,7 +473,9 @@ Calculated via Aya App
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  isArabic ? 'قيمة النصاب (85غ ذهب):' : 'Nisab (85g Gold):',
+                  _isUsingSilverNisab
+                      ? (isArabic ? 'قيمة النصاب (595غ فضة):' : 'Nisab (595g Silver):')
+                      : (isArabic ? 'قيمة النصاب (85غ ذهب 24):' : 'Nisab (85g 24k Gold):'),
                   style: const TextStyle(color: Colors.white70, fontSize: 13),
                 ),
                 Text(
