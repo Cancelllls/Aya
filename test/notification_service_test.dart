@@ -64,10 +64,11 @@ void main() {
       final jumuah = {for (int i = 1; i <= 70; i++) i + 4000};
       final tracker = {for (int i = 1; i <= 70; i++) i + 5000};
       final escalating = {
-        for (int i = 1; i <= 70; i++) ...[i + 6000, i + 7000, i + 8000],
+        for (int i = 1; i <= 70; i++) ...[i + 6000, i + 7000, i + 7500, i + 8000],
       };
       final media = {8888};
       final events = {for (int i = 9000; i <= 9050; i++) i};
+      final exactAlarmWarning = {9901};
 
       final allGroups = [
         prayerBase,
@@ -80,6 +81,7 @@ void main() {
         escalating,
         media,
         events,
+        exactAlarmWarning,
       ];
 
       for (int i = 0; i < allGroups.length; i++) {
@@ -126,6 +128,17 @@ void main() {
       expect(NotificationService.formatMinutesGrammar(1, false), '1 minute');
       expect(NotificationService.formatMinutesGrammar(5, false), '5 minutes');
       expect(NotificationService.formatMinutesGrammar(15, false), '15 minutes');
+    });
+
+    test('parseTimeToHourMinute parses 24h, English AM/PM, Arabic ص/م, and Eastern digits', () {
+      expect(NotificationService.parseTimeToHourMinute('06:15 PM'), (18, 15));
+      expect(NotificationService.parseTimeToHourMinute('6:15 م'), (18, 15));
+      expect(NotificationService.parseTimeToHourMinute('٠٦:١٥ م'), (18, 15));
+      expect(NotificationService.parseTimeToHourMinute('12:30 PM'), (12, 30));
+      expect(NotificationService.parseTimeToHourMinute('12:15 AM'), (0, 15));
+      expect(NotificationService.parseTimeToHourMinute('05:10 ص'), (5, 10));
+      expect(NotificationService.parseTimeToHourMinute('18:45 (EET)'), (18, 45));
+      expect(NotificationService.parseTimeToHourMinute('--:--'), isNull);
     });
   });
 }

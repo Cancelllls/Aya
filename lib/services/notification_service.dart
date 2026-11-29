@@ -64,12 +64,43 @@ class NotificationService {
   PrayerTimeData? _pendingPrayerData;
   StorageService? _pendingStorage;
 
+  /// Parse a prayer time string (24h "18:15", "18:15 (EET)", 12h "6:15 PM",
+  /// or localized Arabic "06:15 م" / "05:10 ص") into a 24-hour (hour, minute) pair.
+  static (int hour, int minute)? parseTimeToHourMinute(String rawTime) {
+    final trimmed = rawTime.trim();
+    if (trimmed.isEmpty || trimmed == '--:--') return null;
+
+    // Normalize Eastern Arabic-Indic digits if present.
+    const eastern = '٠١٢٣٤٥٦٧٨٩';
+    final buf = StringBuffer();
+    for (int i = 0; i < trimmed.length; i++) {
+      final idx = eastern.indexOf(trimmed[i]);
+      buf.write(idx >= 0 ? idx.toString() : trimmed[i]);
+    }
+    final normalized = buf.toString();
+    final lower = normalized.toLowerCase();
+    final isPm = lower.contains('pm') || normalized.contains('م');
+    final isAm = lower.contains('am') || normalized.contains('ص');
+
+    final match = RegExp(r'(\d{1,2}):(\d{1,2})').firstMatch(normalized);
+    if (match == null) return null;
+    int? h = int.tryParse(match.group(1)!);
+    final m = int.tryParse(match.group(2)!);
+    if (h == null || m == null || h < 0 || h > 23 || m < 0 || m > 59) {
+      return null;
+    }
+    if (isPm && h < 12) {
+      h += 12;
+    } else if (isAm && h == 12) {
+      h = 0;
+    }
+    return (h, m);
+  }
+
   DateTime _parsePrayerToday(DateTime dt, String timeStr) {
-    final year = dt.year;
-    final month = dt.month.toString().padLeft(2, '0');
-    final day = dt.day.toString().padLeft(2, '0');
-    final cleanTime = timeStr.trim().split(' ')[0].padLeft(5, '0');
-    return DateTime.parse("$year-$month-${day}T$cleanTime:00");
+    final hm = parseTimeToHourMinute(timeStr);
+    if (hm == null) return DateTime(dt.year, dt.month, dt.day);
+    return DateTime(dt.year, dt.month, dt.day, hm.$1, hm.$2);
   }
 
   String _timeForPrayer(PrayerTimeData data, String prayerName) {
@@ -416,7 +447,7 @@ class NotificationService {
       );
       const details = NotificationDetails(android: androidDetails);
       await plugin.zonedSchedule(
-        id: 9001,
+        id: 9901,
         title: TranslationService.isArabic
             ? 'مطلوب إذن المنبهات الدقيقة'
             : 'Exact Alarm Permission Required',
@@ -572,7 +603,8 @@ class NotificationService {
 
       String getAdhanSound(String prayerName) {
         final mode = getPrayerAdhanMode(prayerName);
-        if (mode == 'silent' || mode == 'vibrate') return '';
+        if (mode == 'silent' || mode == 'vibrate' || mode == 'off') return '';
+        if (mode == 'beep') return 'prayer_reminder_call';
         final isFajr = prayerName == 'Fajr' || prayerName == 'fajr';
         final pLower = prayerName.toLowerCase();
         final customReciter = storage.getString(
@@ -990,7 +1022,7 @@ class NotificationService {
             'escalating_reminders',
             defaultValue: false,
           );
-          if (escalatingEnabled && dayOffset == 0) {
+          if (escalatingEnabled) {
             try {
               final sunriseDt = _parsePrayerToday(
                 scheduledDate,
@@ -1107,27 +1139,39 @@ class NotificationService {
             );
             final imsakOffset = storage.getInt(
               'ramadan_imsak_offset',
-              defaultValue: 0,
+              defaultValue: 15,
             );
             final iftarEnabled = storage.getBool(
               'ramadan_iftar_enabled',
               defaultValue: true,
             );
+            final taraweehEnabled = storage.getBool(
+              'ramadan_taraweeh_enabled',
+              defaultValue: true,
+            );
 
-            if (imsakEnabled && prayerAdhanMode != 'off' && name == 'Fajr') {
+            if (imsakEnabled && name == 'Fajr') {
               final imsakTime = scheduledDate.subtract(
                 Duration(minutes: imsakOffset),
               );
+              final fajrAdhanWillPlay =
+                  alertFajr && prayerAdhanMode == 'sound';
+              // If offset == 0 and Fajr Adhan already fires, keep Imsak silent so two sounds never overlap.
+              final shouldPlayChime =
+                  !(imsakOffset == 0 && fajrAdhanWillPlay);
               if (imsakTime.isAfter(now)) {
                 final tzImsakTime = tz.TZDateTime.from(imsakTime, tz.local);
-                final imsakSoundName = getAdhanSound(name);
                 try {
                   await _notificationsPlugin.zonedSchedule(
                     id: notificationId + 7000,
                     title: isAr ? 'سحور / إمساك' : 'Suhoor / Imsak',
-                    body: isAr
-                        ? 'حان وقت الإمساك عن الطعام.'
-                        : 'Time to stop eating for the fast.',
+                    body: imsakOffset > 0
+                        ? (isAr
+                              ? 'تبقّى $imsakOffset دقيقة على أذان الفجر — اختم سحورك.'
+                              : '$imsakOffset mins left until Fajr — wrap up Suhoor.')
+                        : (isAr
+                              ? 'حان وقت الإمساك عن الطعام.'
+                              : 'Time to stop eating for the fast.'),
                     scheduledDate: tzImsakTime,
                     notificationDetails: NotificationDetails(
                       android: AndroidNotificationDetails(
@@ -1137,10 +1181,10 @@ class NotificationService {
                             'Imsak (Suhoor) alerts during Ramadan',
                         importance: Importance.max,
                         priority: Priority.high,
-                        playSound: imsakSoundName.isNotEmpty,
-                        sound: imsakSoundName.isNotEmpty
-                            ? RawResourceAndroidNotificationSound(
-                                imsakSoundName,
+                        playSound: shouldPlayChime,
+                        sound: shouldPlayChime
+                            ? const RawResourceAndroidNotificationSound(
+                                'prayer_reminder_call',
                               )
                             : null,
                         enableVibration: true,
@@ -1165,7 +1209,7 @@ class NotificationService {
               }
             }
 
-            if (iftarEnabled && prayerAdhanMode != 'off' && name == 'Maghrib') {
+            if (iftarEnabled && name == 'Maghrib') {
               if (scheduledDate.isAfter(now)) {
                 try {
                   await _notificationsPlugin.zonedSchedule(
@@ -1214,6 +1258,39 @@ class NotificationService {
                 } catch (_) {}
               }
             }
+
+            if (taraweehEnabled && name == 'Isha') {
+              final taraweehTime = scheduledDate.add(
+                const Duration(minutes: 15),
+              );
+              if (taraweehTime.isAfter(now)) {
+                final tzTaraweehTime = tz.TZDateTime.from(taraweehTime, tz.local);
+                try {
+                  await _notificationsPlugin.zonedSchedule(
+                    id: notificationId + 7500,
+                    title: isAr ? 'صلاة التراويح 🌙' : 'Taraweeh Prayer 🌙',
+                    body: isAr
+                        ? 'حان وقت الاستعداد لصلاة التراويح وقيام رمضان.'
+                        : 'Prepare for Taraweeh & Qiyam al-Layl tonight.',
+                    scheduledDate: tzTaraweehTime,
+                    notificationDetails: const NotificationDetails(
+                      android: AndroidNotificationDetails(
+                        'ramadan_taraweeh',
+                        'Ramadan Taraweeh',
+                        channelDescription: 'Taraweeh prayer reminders during Ramadan',
+                        importance: Importance.high,
+                        priority: Priority.high,
+                        icon: 'ic_notification',
+                        color: Color(0xFF0F766E),
+                      ),
+                    ),
+                    androidScheduleMode:
+                        AndroidScheduleMode.exactAllowWhileIdle,
+                    payload: 'prayer_times',
+                  );
+                } catch (_) {}
+              }
+            }
           }
 
           // === ISLAMIC EVENTS REMINDERS ===
@@ -1222,6 +1299,10 @@ class NotificationService {
           }
 
           // === PRAYER TRACKER REMINDER (15 mins before next prayer) ===
+          final trackerReminderEnabled = storage.getBool(
+            'prayer_tracker_reminder',
+            defaultValue: true,
+          );
           final prevPrayerKeys = {
             'Fajr': 'isha',
             'Dhuhr': 'fajr',
@@ -1231,7 +1312,7 @@ class NotificationService {
           };
 
           final prevPrayerKey = prevPrayerKeys[name];
-          if (prevPrayerKey != null) {
+          if (trackerReminderEnabled && prevPrayerKey != null) {
             final trackerTime = scheduledDate.subtract(
               const Duration(minutes: 15),
             );
@@ -1382,22 +1463,15 @@ class NotificationService {
 
     // 1. Morning Azkar — scheduled after Fajr
     if (storage.getBool('morning_azkar_reminder', defaultValue: true)) {
-      final fajrStr = storage.getString('widget_prayer_fajr');
-      DateTime scheduledTime;
-      if (fajrStr.isNotEmpty) {
-        final parts = fajrStr.split(' ')[0].split(':');
-        final h = int.tryParse(parts[0]) ?? 7;
-        final m = int.tryParse(parts[1]) ?? 0;
-        scheduledTime = DateTime(
-          now.year,
-          now.month,
-          now.day,
-          h,
-          m,
-        ).add(const Duration(minutes: 15)); // 15 min after Fajr
-      } else {
-        scheduledTime = DateTime(now.year, now.month, now.day, 7, 0);
-      }
+      final rawFajr = storage.getString('widget_prayer_fajr_24h');
+      final fajrStr = rawFajr.isNotEmpty
+          ? rawFajr
+          : storage.getString('widget_prayer_fajr');
+      final hm = parseTimeToHourMinute(fajrStr);
+      DateTime scheduledTime = hm != null
+          ? DateTime(now.year, now.month, now.day, hm.$1, hm.$2)
+              .add(const Duration(minutes: 15))
+          : DateTime(now.year, now.month, now.day, 7, 0);
       final tzDateTime = _nextOccurrence(scheduledTime);
       try {
         await _notificationsPlugin.zonedSchedule(
@@ -1428,24 +1502,17 @@ class NotificationService {
       }
     }
 
-    // 2. Evening Azkar — scheduled after Maghrib
+    // 2. Evening Azkar — scheduled after Maghrib (handles both 24h and 12h AM/PM strings)
     if (storage.getBool('evening_azkar_reminder', defaultValue: true)) {
-      final maghribStr = storage.getString('widget_prayer_maghrib');
-      DateTime scheduledTime;
-      if (maghribStr.isNotEmpty) {
-        final parts = maghribStr.split(' ')[0].split(':');
-        final h = int.tryParse(parts[0]) ?? 17;
-        final m = int.tryParse(parts[1]) ?? 0;
-        scheduledTime = DateTime(
-          now.year,
-          now.month,
-          now.day,
-          h,
-          m,
-        ).add(const Duration(minutes: 15)); // 15 min after Maghrib
-      } else {
-        scheduledTime = DateTime(now.year, now.month, now.day, 17, 0);
-      }
+      final rawMaghrib = storage.getString('widget_prayer_maghrib_24h');
+      final maghribStr = rawMaghrib.isNotEmpty
+          ? rawMaghrib
+          : storage.getString('widget_prayer_maghrib');
+      final hm = parseTimeToHourMinute(maghribStr);
+      DateTime scheduledTime = hm != null
+          ? DateTime(now.year, now.month, now.day, hm.$1, hm.$2)
+              .add(const Duration(minutes: 15))
+          : DateTime(now.year, now.month, now.day, 17, 0);
       final tzDateTime = _nextOccurrence(scheduledTime);
       try {
         await _notificationsPlugin.zonedSchedule(

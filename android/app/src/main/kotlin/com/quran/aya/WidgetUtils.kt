@@ -137,24 +137,38 @@ object WidgetUtils {
         val keyWithPrefix = if (key.startsWith("flutter.")) key else "flutter.$key"
         val targetKey = if (prefs.contains(keyWithPrefix)) keyWithPrefix else key
         return try {
-            val rawLong = prefs.getLong(targetKey, -1L)
-            if (rawLong != -1L) {
-                java.lang.Double.longBitsToDouble(rawLong)
-            } else {
-                prefs.getFloat(targetKey, defaultVal.toFloat()).toDouble()
+            val raw = prefs.all[targetKey] ?: return defaultVal
+            when (raw) {
+                is Double -> raw
+                is Float -> raw.toDouble()
+                is Number -> raw.toDouble()
+                is String -> {
+                    val stripped = raw.removePrefix("VGhpcyBpcyB0aGUgcHJlZml4IGZvciBEb3VibGUu")
+                    stripped.toDoubleOrNull() ?: defaultVal
+                }
+                else -> defaultVal
             }
         } catch (_: Throwable) {
-            try {
-                prefs.getString(targetKey, null)?.toDoubleOrNull() ?: defaultVal
-            } catch (_: Throwable) {
-                defaultVal
-            }
+            defaultVal
         }
     }
 
     fun getNextUpcomingPrayer(context: Context, prefs: SharedPreferences): UpcomingPrayerInfo {
         val isArabic = getSafeBoolean(prefs, "widget_is_arabic", true)
+        val use24h = getSafeBoolean(prefs, "widget_time_format_24h", false)
         val nowMs = System.currentTimeMillis()
+
+        fun formatEpochLocal(epochMs: Long, fallback: String): String {
+            if (epochMs <= 0L) return fallback
+            val cal = Calendar.getInstance().apply { timeInMillis = epochMs + 30_000L }
+            val hour = cal.get(Calendar.HOUR_OF_DAY)
+            val minute = cal.get(Calendar.MINUTE).toString().padStart(2, '0')
+            if (use24h) return "${hour.toString().padStart(2, '0')}:$minute"
+            val isPm = hour >= 12
+            val displayHour = if (hour % 12 == 0) 12 else hour % 12
+            val suffix = if (isPm) (if (isArabic) "م" else "PM") else (if (isArabic) "ص" else "AM")
+            return "$displayHour:$minute $suffix"
+        }
 
         // ── Tier 1: Multi-Day Precomputed 30-Day Schedule (Zero Drifting, Perfect Parity) ──
         val scheduleJson = getSafeString(prefs, "widget_prayer_schedule_30d", "")
@@ -169,12 +183,18 @@ object WidgetUtils {
                     val m_ms = dayObj.optLong("m_ms", 0L)
                     val i_ms = dayObj.optLong("i_ms", 0L)
 
+                    val fStr = formatEpochLocal(f_ms, dayObj.optString("f_str", "--:--"))
+                    val dStr = formatEpochLocal(d_ms, dayObj.optString("d_str", "--:--"))
+                    val aStr = formatEpochLocal(a_ms, dayObj.optString("a_str", "--:--"))
+                    val mStr = formatEpochLocal(m_ms, dayObj.optString("m_str", "--:--"))
+                    val iStr = formatEpochLocal(i_ms, dayObj.optString("i_str", "--:--"))
+
                     val dayPrayers = listOf(
-                        UpcomingPrayerInfo(if (isArabic) "الفجر" else "Fajr", f_ms, dayObj.optString("f_str", "--:--"), "fajr"),
-                        UpcomingPrayerInfo(if (isArabic) "الظهر" else "Dhuhr", d_ms, dayObj.optString("d_str", "--:--"), "dhuhr"),
-                        UpcomingPrayerInfo(if (isArabic) "العصر" else "Asr", a_ms, dayObj.optString("a_str", "--:--"), "asr"),
-                        UpcomingPrayerInfo(if (isArabic) "المغرب" else "Maghrib", m_ms, dayObj.optString("m_str", "--:--"), "maghrib"),
-                        UpcomingPrayerInfo(if (isArabic) "العشاء" else "Isha", i_ms, dayObj.optString("i_str", "--:--"), "isha")
+                        UpcomingPrayerInfo(if (isArabic) "الفجر" else "Fajr", f_ms, fStr, "fajr"),
+                        UpcomingPrayerInfo(if (isArabic) "الظهر" else "Dhuhr", d_ms, dStr, "dhuhr"),
+                        UpcomingPrayerInfo(if (isArabic) "العصر" else "Asr", a_ms, aStr, "asr"),
+                        UpcomingPrayerInfo(if (isArabic) "المغرب" else "Maghrib", m_ms, mStr, "maghrib"),
+                        UpcomingPrayerInfo(if (isArabic) "العشاء" else "Isha", i_ms, iStr, "isha")
                     )
 
                     // If any prayer today is in future:
@@ -182,11 +202,11 @@ object WidgetUtils {
                         if (item.epochMs > nowMs) {
                             scheduleNextPrayerWidgetAlarm(context, item.epochMs)
                             val allTimes = mapOf(
-                                "fajr" to dayObj.optString("f_str", "--:--"),
-                                "dhuhr" to dayObj.optString("d_str", "--:--"),
-                                "asr" to dayObj.optString("a_str", "--:--"),
-                                "maghrib" to dayObj.optString("m_str", "--:--"),
-                                "isha" to dayObj.optString("i_str", "--:--")
+                                "fajr" to fStr,
+                                "dhuhr" to dStr,
+                                "asr" to aStr,
+                                "maghrib" to mStr,
+                                "isha" to iStr
                             )
                             return item.copy(allPrayersToday = allTimes, isTomorrow = (i > 0))
                         }

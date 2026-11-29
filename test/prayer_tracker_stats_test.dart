@@ -146,5 +146,55 @@ void main() {
       expect(stats['missed'], 0);
       expect(stats['total'], 5);
     });
+
+    test('DST spring-forward / fall-back month dates do not skip or repeat days', () {
+      final trackerData = <String, Map<String, dynamic>>{};
+      for (int d = 1; d <= 31; d++) {
+        final key = '2026-03-${d.toString().padLeft(2, '0')}';
+        trackerData[key] = {
+          'date': key,
+          'fajr': 1,
+          'dhuhr': 1,
+          'asr': 1,
+          'maghrib': 1,
+          'isha': 1,
+        };
+      }
+      final stats = PrayerTrackerStatsCalculator.calculateStats(
+        start: DateTime(2026, 3, 1),
+        end: DateTime(2026, 3, 31),
+        today: DateTime(2026, 3, 31),
+        trackerData: trackerData,
+        isPrayerPassedToday: (_) => true,
+      );
+      expect(stats['prayed'], 31 * 5);
+      expect(stats['missed'], 0);
+      expect(stats['total'], 31 * 5);
+    });
+
+    test('calculateCurrentStreak counts consecutive complete days accurately', () {
+      final trackerData = {
+        '2026-09-26': {'fajr': 1, 'dhuhr': 1, 'asr': 1, 'maghrib': 1, 'isha': 0}, // break
+        '2026-09-27': {'fajr': 1, 'dhuhr': 1, 'asr': 1, 'maghrib': 1, 'isha': 1},
+        '2026-09-28': {'fajr': 1, 'dhuhr': 1, 'asr': 1, 'maghrib': 1, 'isha': 1},
+        '2026-09-29': {'fajr': 1, 'dhuhr': 1, 'asr': 0, 'maghrib': 0, 'isha': 0},
+      };
+
+      // Fajr + Dhuhr passed today and both prayed -> streak includes today + 27 + 28 = 3
+      final streakMidDay = PrayerTrackerStatsCalculator.calculateCurrentStreak(
+        today: DateTime(2026, 9, 29),
+        trackerData: trackerData,
+        isPrayerPassedToday: (p) => p == 'fajr' || p == 'dhuhr',
+      );
+      expect(streakMidDay, 3);
+
+      // If Asr has also passed and isn't prayed yet, streak drops to 0
+      final streakMissed = PrayerTrackerStatsCalculator.calculateCurrentStreak(
+        today: DateTime(2026, 9, 29),
+        trackerData: trackerData,
+        isPrayerPassedToday: (p) => p == 'fajr' || p == 'dhuhr' || p == 'asr',
+      );
+      expect(streakMissed, 0);
+    });
   });
 }

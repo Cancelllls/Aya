@@ -15,7 +15,7 @@ class TasbihScreen extends StatefulWidget {
 }
 
 class _TasbihScreenState extends State<TasbihScreen>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late AnimationController _bounceController;
   late Animation<double> _scaleAnimation;
   int _count = 0;
@@ -30,6 +30,7 @@ class _TasbihScreenState extends State<TasbihScreen>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _presets = [
       {
         'name': 'SubhanAllah',
@@ -88,12 +89,39 @@ class _TasbihScreenState extends State<TasbihScreen>
       defaultValue: 0,
     );
 
-    _updateWidgetData();
+    _syncAndLoadPresets();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_syncCountFromWidget());
+    }
+  }
+
+  Future<void> _syncCountFromWidget() async {
+    try {
+      await StorageService.prefs.reload();
+    } catch (_) {}
+    final diskCount = widget.storage.getInt(
+      'tasbih_count_$_currentDhikrName',
+      defaultValue: _count,
+    );
+    if (mounted && diskCount != _count) {
+      setState(() => _count = diskCount);
+    }
+  }
+
+  Future<void> _syncAndLoadPresets() async {
+    try {
+      await StorageService.prefs.reload();
+    } catch (_) {}
     _loadPresets();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _debouncer?.cancel();
     _bounceController.dispose();
     super.dispose();
@@ -155,6 +183,7 @@ class _TasbihScreenState extends State<TasbihScreen>
           defaultValue: 0,
         );
       });
+      await _updateWidgetData();
     }
   }
 

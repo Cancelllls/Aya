@@ -76,11 +76,12 @@ class PrayerTrackerStatsCalculator {
         }
       }
 
-      curr = curr.add(const Duration(days: 1));
+      // Advance by calendar day instead of Duration(days: 1) to stay DST-safe.
+      curr = DateTime(curr.year, curr.month, curr.day + 1);
     }
 
     // Also count any future days in the period that might have been explicitly pre-marked
-    DateTime futureCurr = cleanToday.add(const Duration(days: 1));
+    DateTime futureCurr = DateTime(cleanToday.year, cleanToday.month, cleanToday.day + 1);
     while (!futureCurr.isAfter(cleanEnd)) {
       final dateStr =
           "${futureCurr.year.toString().padLeft(4, '0')}-${futureCurr.month.toString().padLeft(2, '0')}-${futureCurr.day.toString().padLeft(2, '0')}";
@@ -92,10 +93,49 @@ class PrayerTrackerStatsCalculator {
           }
         }
       }
-      futureCurr = futureCurr.add(const Duration(days: 1));
+      futureCurr = DateTime(futureCurr.year, futureCurr.month, futureCurr.day + 1);
     }
 
     final total = prayed + missed;
     return {'prayed': prayed, 'missed': missed, 'total': total};
+  }
+
+  /// Compute current consecutive-day streak where all due prayers were prayed.
+  static int calculateCurrentStreak({
+    required DateTime today,
+    required Map<String, Map<String, dynamic>> trackerData,
+    required bool Function(String prayerKey) isPrayerPassedToday,
+  }) {
+    final cleanToday = DateTime(today.year, today.month, today.day);
+    String fmt(DateTime d) =>
+        "${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}";
+
+    final todayData = trackerData[fmt(cleanToday)] ?? {};
+    final passedToday = prayers.where(isPrayerPassedToday).toList();
+    final anyPrayedToday = prayers.any((p) => (todayData[p] as int? ?? 0) > 0);
+    final allPassedPrayedToday =
+        passedToday.isNotEmpty && passedToday.every((p) => (todayData[p] as int? ?? 0) > 0);
+    final missedPassedToday =
+        passedToday.any((p) => (todayData[p] as int? ?? 0) == 0);
+
+    int streak = 0;
+    if (allPassedPrayedToday && anyPrayedToday) {
+      streak = 1;
+    } else if (missedPassedToday && passedToday.isNotEmpty && !anyPrayedToday) {
+      return 0;
+    } else if (missedPassedToday) {
+      return 0;
+    }
+
+    DateTime cursor = DateTime(cleanToday.year, cleanToday.month, cleanToday.day - 1);
+    while (true) {
+      final dayData = trackerData[fmt(cursor)];
+      if (dayData == null) break;
+      final fullDay = prayers.every((p) => (dayData[p] as int? ?? 0) > 0);
+      if (!fullDay) break;
+      streak++;
+      cursor = DateTime(cursor.year, cursor.month, cursor.day - 1);
+    }
+    return streak;
   }
 }

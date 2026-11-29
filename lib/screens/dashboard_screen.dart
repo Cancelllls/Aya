@@ -472,9 +472,8 @@ class _DashboardScreenState extends State<DashboardScreen>
       _hadithPresets[hadithIdx]['ref']!,
     );
 
-    // Hijri date
-    final hijriDateString =
-        "${_prayerData!.hijriDate} ${_prayerData!.hijriMonth} ${_prayerData!.hijriYear}";
+    // Hijri date (_prayerData.hijriDate already includes day, month name, and year)
+    final hijriDateString = _prayerData!.hijriDate;
     await setStringIfChanged('widget_hijri_date', hijriDateString);
 
     // Asma ul Husna

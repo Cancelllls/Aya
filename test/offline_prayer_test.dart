@@ -450,7 +450,34 @@ void main() {
         expect(RegExp(r'^\d{2}:\d{2}$').hasMatch(fajr24h), isTrue);
         expect(fajr24h, isNot(contains('AM')));
         expect(fajr24h, isNot(contains('ص')));
+        expect(RegExp(r'^\d{2}:\d{2}$').hasMatch(prefs.getString('widget_prayer_maghrib_24h') ?? ''), isTrue);
       },
     );
+
+    test('getMonthlyCalendar applies hijri_day_offset consistently', () async {
+      SharedPreferences.setMockInitialValues({'hijri_day_offset': 0});
+      final cal0 = await OfflinePrayerService.getMonthlyCalendar(
+        latitude: 30.0444,
+        longitude: 31.2357,
+        method: 5,
+        school: 0,
+        month: 3,
+        year: 2026,
+      );
+      SharedPreferences.setMockInitialValues({'hijri_day_offset': 1});
+      final calPlus1 = await OfflinePrayerService.getMonthlyCalendar(
+        latitude: 30.0444,
+        longitude: 31.2357,
+        method: 5,
+        school: 0,
+        month: 3,
+        year: 2026,
+      );
+      expect(cal0.length, 31);
+      expect(
+        calPlus1.first['date']['hijri']['day'],
+        isNot(cal0.first['date']['hijri']['day']),
+      );
+    });
   });
 }

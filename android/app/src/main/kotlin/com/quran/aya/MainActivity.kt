@@ -2,6 +2,7 @@ package com.quran.aya
 
 import android.content.Context
 import android.content.Intent
+import android.hardware.GeomagneticField
 import android.net.Uri
 import android.os.Build
 import android.app.AlarmManager
@@ -271,6 +272,17 @@ class MainActivity : FlutterActivity() {
                 "stopMediaService" -> {
                     MediaPlaybackService.stopService(this)
                     result.success(true)
+                }
+                "getMagneticDeclination" -> {
+                    val lat = call.argument<Double>("latitude") ?: 0.0
+                    val lng = call.argument<Double>("longitude") ?: 0.0
+                    val field = GeomagneticField(
+                        lat.toFloat(),
+                        lng.toFloat(),
+                        0f,
+                        System.currentTimeMillis(),
+                    )
+                    result.success(field.declination.toDouble())
                 }
                 else -> result.notImplemented()
             }

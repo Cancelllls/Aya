@@ -37,7 +37,17 @@ extension SettingsNotificationsSection on _SettingsScreenState {
     });
     await widget.storage.setBool('islamic_events_enabled', val);
     try {
-      await NotificationService().scheduleDailyReminders(widget.storage);
+      await _rescheduleAlarms();
+    } catch (_) {}
+  }
+
+  Future<void> _togglePrayerTrackerReminder(bool val) async {
+    updateState(() {
+      _prayerTrackerReminder = val;
+    });
+    await widget.storage.setBool('prayer_tracker_reminder', val);
+    try {
+      await _rescheduleAlarms();
     } catch (_) {}
   }
 
@@ -325,6 +335,24 @@ extension SettingsNotificationsSection on _SettingsScreenState {
                   activeColor: primary,
                   value: _islamicEventsEnabled,
                   onChanged: _toggleIslamicEventsEnabled,
+                ),
+                Divider(
+                  height: 1,
+                  color: Theme.of(context).dividerColor.withValues(alpha: 0.1),
+                ),
+                SwitchListTile(
+                  secondary: Icon(Icons.task_alt_outlined, color: primary),
+                  title: Text(
+                    isAr ? "تذكير متتبع الصلوات" : "Prayer Tracker Reminder",
+                  ),
+                  subtitle: Text(
+                    isAr
+                        ? "سؤال سريع قبل الصلاة التالية لتسجيل صلاتك"
+                        : "Quick prompt before the next prayer to log your prayer",
+                  ),
+                  activeColor: primary,
+                  value: _prayerTrackerReminder,
+                  onChanged: _togglePrayerTrackerReminder,
                 ),
                 Divider(
                   height: 1,

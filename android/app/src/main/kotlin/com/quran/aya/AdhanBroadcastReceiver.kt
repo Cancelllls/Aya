@@ -200,8 +200,11 @@ class AdhanBroadcastReceiver : BroadcastReceiver(), SensorEventListener {
         WidgetUtils.updateAllWidgets(context)
 
         var sensorManager: SensorManager? = null
+        var postActionsDone = false
 
         fun triggerPostAdhanActions() {
+            if (postActionsDone) return
+            postActionsDone = true
             // 1. Silent Post-Adhan Dua Notification (Purely silent, LOW importance, does NOT grab audio focus)
             val duaEnabled = prefs.getBoolean("flutter.post_adhan_dua", true)
             if (duaEnabled) {
@@ -248,8 +251,11 @@ class AdhanBroadcastReceiver : BroadcastReceiver(), SensorEventListener {
             if (dndEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                 val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                 if (nm.isNotificationPolicyAccessGranted) {
-                    prefs.edit().putInt("flutter.prev_interruption_filter", nm.currentInterruptionFilter).apply()
-                    nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY)
+                    val currentFilter = nm.currentInterruptionFilter
+                    if (currentFilter != NotificationManager.INTERRUPTION_FILTER_PRIORITY) {
+                        prefs.edit().putInt("flutter.prev_interruption_filter", currentFilter).apply()
+                        nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY)
+                    }
 
                     val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
                     val restoreIntent = Intent(context, DndRestoreReceiver::class.java)
@@ -278,32 +284,42 @@ class AdhanBroadcastReceiver : BroadcastReceiver(), SensorEventListener {
             return
         }
 
-        // ── Accelerometer (flip-face-down stop) ──────────────────────
+        // ── Accelerometer (flip-face-down stop, gated by athan_stop_gesture) ──
+        val stopGesture = prefs.getString("flutter.athan_stop_gesture", "both") ?: "both"
+        val allowFlipStop = stopGesture == "both" || stopGesture == "flip_only"
+        val allowVolumeStop = stopGesture == "both" || stopGesture == "volume_only"
+
         Companion.alarmStartTime = System.currentTimeMillis()
         Companion.lastZ = 0f
-        try {
-            val sm = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
-            sensorManager = sm
-            val accelerometer = sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
-            sm.registerListener(this, accelerometer, SensorManager.SENSOR_DELAY_NORMAL)
-        } catch (_: Exception) {}
+        if (allowFlipStop) {
+            try {
+                val sm = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
+                sensorManager = sm
+                val accelerometer = sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+                sm.registerListener(this, accelerometer, SensorManager.SENSOR_DELAY_NORMAL)
+            } catch (_: Exception) {}
+        }
 
         // ── MediaPlayer Reciter Selection ─────────────────────────────
         // Match Fajr-specific resource names before general substrings (e.g., "meshary").
-        val mappedResName = when {
-            mp3ResName.contains("fajr_meshary") -> "adhan_fajr_meshary_al_fasy_kuwait"
-            mp3ResName.contains("fajr_abdelbasset") -> "adhan_fajr_abdelbasset_abdessamad_egypte"
-            mp3ResName.contains("fajr_manssour") -> "adhan_fajr_manssour_el_zahrani"
-            mp3ResName.contains("fajr_al_haram") || mp3ResName == "madinah" -> "adhan_fajr_al_haram_el_madani_saoudia"
-            mp3ResName.contains("haddiwi") || mp3ResName == "nurdin" -> "adhan_fajr_nurdin_al_haddiwi_fajr_morocco"
-            mp3ResName.contains("meshary") || mp3ResName == "mishary" -> "adhan_meshary_al_fasy_kuwait"
-            mp3ResName.contains("abdelbasset") || mp3ResName == "abdul_basit" -> "adhan_abdelbasset_abdessamad_egypte"
-            mp3ResName.contains("zahrani") || mp3ResName == "manssour" -> "adhan_manssour_el_zahrani"
-            mp3ResName.contains("quds") || mp3ResName == "maghriby" -> "adhan_nurdin_hamza_al_maghriby_quds"
-            mp3ResName.contains("kazabri") -> "adhan_omar_al_kazabri_morocco"
-            mp3ResName.contains("riad") -> "adhan_riad_al_djazairi_algeria"
-            mp3ResName.contains("nakshabandi") -> "adhan_sayed_al_nakshabandi_egypte"
-            else -> mp3ResName.replace(".mp3", "")
+        val mappedResName = if (storedPrayerMode == "beep") {
+            "prayer_reminder_call"
+        } else {
+            when {
+                mp3ResName.contains("fajr_meshary") -> "adhan_fajr_meshary_al_fasy_kuwait"
+                mp3ResName.contains("fajr_abdelbasset") -> "adhan_fajr_abdelbasset_abdessamad_egypte"
+                mp3ResName.contains("fajr_manssour") -> "adhan_fajr_manssour_el_zahrani"
+                mp3ResName.contains("fajr_al_haram") || mp3ResName == "madinah" -> "adhan_fajr_al_haram_el_madani_saoudia"
+                mp3ResName.contains("haddiwi") || mp3ResName == "nurdin" -> "adhan_fajr_nurdin_al_haddiwi_fajr_morocco"
+                mp3ResName.contains("meshary") || mp3ResName == "mishary" -> "adhan_meshary_al_fasy_kuwait"
+                mp3ResName.contains("abdelbasset") || mp3ResName == "abdul_basit" -> "adhan_abdelbasset_abdessamad_egypte"
+                mp3ResName.contains("zahrani") || mp3ResName == "manssour" -> "adhan_manssour_el_zahrani"
+                mp3ResName.contains("quds") || mp3ResName == "maghriby" -> "adhan_nurdin_hamza_al_maghriby_quds"
+                mp3ResName.contains("kazabri") -> "adhan_omar_al_kazabri_morocco"
+                mp3ResName.contains("riad") -> "adhan_riad_al_djazairi_algeria"
+                mp3ResName.contains("nakshabandi") -> "adhan_sayed_al_nakshabandi_egypte"
+                else -> mp3ResName.replace(".mp3", "")
+            }
         }
 
         var resId = context.resources.getIdentifier(mappedResName, "raw", context.packageName)
@@ -319,8 +335,16 @@ class AdhanBroadcastReceiver : BroadcastReceiver(), SensorEventListener {
 
         var player: MediaPlayer? = null
         var mediaSession: MediaSessionCompat? = null
+        var isStopped = false
 
         fun stop() {
+            if (isStopped) return
+            isStopped = true
+            Companion.activeStop = null
+            if (Companion.activeAlarmId == alarmId) {
+                Companion.activeAlarmId = null
+            }
+
             try {
                 sensorManager?.unregisterListener(this)
             } catch (_: Exception) {}
@@ -345,21 +369,23 @@ class AdhanBroadcastReceiver : BroadcastReceiver(), SensorEventListener {
         }
 
         // ── MediaSessionCompat for volume-key stop ──────────────────
-        mediaSession = MediaSessionCompat(context, "AyaAdhan")
-        mediaSession?.setPlaybackState(
-            PlaybackStateCompat.Builder()
-                .setState(PlaybackStateCompat.STATE_PLAYING, 0, 0f)
-                .build()
-        )
-        val volumeProvider = object : VolumeProviderCompat(
-            VolumeProviderCompat.VOLUME_CONTROL_RELATIVE, 100, 50
-        ) {
-            override fun onAdjustVolume(direction: Int) {
-                stop()
+        if (allowVolumeStop) {
+            mediaSession = MediaSessionCompat(context, "AyaAdhan")
+            mediaSession?.setPlaybackState(
+                PlaybackStateCompat.Builder()
+                    .setState(PlaybackStateCompat.STATE_PLAYING, 0, 0f)
+                    .build()
+            )
+            val volumeProvider = object : VolumeProviderCompat(
+                VolumeProviderCompat.VOLUME_CONTROL_RELATIVE, 100, 50
+            ) {
+                override fun onAdjustVolume(direction: Int) {
+                    stop()
+                }
             }
+            mediaSession?.setPlaybackToRemote(volumeProvider)
+            mediaSession?.isActive = true
         }
-        mediaSession?.setPlaybackToRemote(volumeProvider)
-        mediaSession?.isActive = true
 
         // ── MediaPlayer ─────────────────────────────────────────────
         try {
@@ -385,6 +411,7 @@ class AdhanBroadcastReceiver : BroadcastReceiver(), SensorEventListener {
             return
         }
 
+        Companion.activeAlarmId = alarmId
         Companion.activeStop = ::stop
 
         player?.setOnCompletionListener {
@@ -415,11 +442,17 @@ class AdhanBroadcastReceiver : BroadcastReceiver(), SensorEventListener {
             }
         }
 
-        // ── Takbeer-only max duration handling ────────────────────────
-        if (maxDurationMs > 0) {
+        // ── Takbeer-only / Beep max duration handling ────────────────────
+        val effectiveMaxDurationMs = when {
+            maxDurationMs > 0 -> maxDurationMs
+            storedPrayerMode == "takbeer_only" -> 15_000
+            storedPrayerMode == "beep" -> 8_000
+            else -> 0
+        }
+        if (effectiveMaxDurationMs > 0) {
             android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
                 stop()
-            }, maxDurationMs.toLong())
+            }, effectiveMaxDurationMs.toLong())
         }
 
         player?.start()
@@ -446,16 +479,18 @@ class AdhanBroadcastReceiver : BroadcastReceiver(), SensorEventListener {
 
     companion object {
         var activeStop: (() -> Unit)? = null
+        var activeAlarmId: Int? = null
         var lastZ: Float = 0f
         var alarmStartTime: Long = 0L
 
         fun stop(context: Context? = null) {
+            val idToCancel = activeAlarmId
             activeStop?.invoke()
             activeStop = null
-            context?.let { ctx ->
+            activeAlarmId = null
+            if (idToCancel != null && context != null) {
                 try {
-                    val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-                    nm.cancelAll()
+                    NotificationManagerCompat.from(context).cancel(idToCancel)
                 } catch (_: Exception) {}
             }
         }

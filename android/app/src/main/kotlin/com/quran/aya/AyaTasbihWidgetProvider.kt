@@ -23,6 +23,7 @@ class AyaTasbihWidgetProvider : AppWidgetProvider() {
         try {
             if (intent.action == "com.quran.aya.INCREMENT_TASBIH") {
                 val prefs = WidgetUtils.getPrefs(context)
+                val activeName = WidgetUtils.getSafeString(prefs, "active_dhikr_name", "SubhanAllah")
                 var count = WidgetUtils.getSafeInt(prefs, "widget_tasbih_count", 0)
                 val target = WidgetUtils.getSafeInt(prefs, "widget_tasbih_target", 33)
 
@@ -31,7 +32,10 @@ class AyaTasbihWidgetProvider : AppWidgetProvider() {
                     count = 1
                 }
 
-                prefs.edit().putInt("flutter.widget_tasbih_count", count).apply()
+                prefs.edit()
+                    .putLong("flutter.widget_tasbih_count", count.toLong())
+                    .putLong("flutter.tasbih_count_$activeName", count.toLong())
+                    .apply()
 
                 val appWidgetManager = AppWidgetManager.getInstance(context)
                 val componentName = ComponentName(context, AyaTasbihWidgetProvider::class.java)

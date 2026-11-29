@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../services/database_service.dart';
@@ -73,26 +74,33 @@ class _PrayerTrackerScreenState extends State<PrayerTrackerScreen>
     super.dispose();
   }
 
-  Future<void> _loadTodayPrayerTimes() async {
+  int _currentStreak = 0;
+
+  int _weekdayOffset(int weekday) => (weekday - _firstDayOfWeek + 7) % 7;
+
+  Future<PrayerTimeData?> _fetchPrayerTimesForDate(DateTime date) async {
     try {
       final storage = await StorageService.getInstance();
       final location = storage.getLocation();
-      final lat = location['lat'] as double? ?? 0.0;
-      final lng = location['lng'] as double? ?? 0.0;
-      final method = storage.getInt('prayer_method', defaultValue: 3);
-      final school = storage.getInt('prayer_school', defaultValue: 0);
+      final lat = (location['latitude'] as num?)?.toDouble() ?? 30.0444;
+      final lng = (location['longitude'] as num?)?.toDouble() ?? 31.2357;
+      final method = storage.getInt('calc_method', defaultValue: 0);
+      final school = storage.getInt('asr_method', defaultValue: 0);
 
-      if (lat != 0.0 && lng != 0.0) {
-        final times = await OfflinePrayerService.getPrayerTimes(
-          latitude: lat,
-          longitude: lng,
-          method: method,
-          school: school,
-          date: DateTime.now(),
-        );
-        _todayPrayerTimes = times;
-      }
-    } catch (_) {}
+      return await OfflinePrayerService.getPrayerTimes(
+        latitude: lat,
+        longitude: lng,
+        method: method,
+        school: school,
+        date: date,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _loadTodayPrayerTimes() async {
+    _todayPrayerTimes = await _fetchPrayerTimesForDate(DateTime.now());
   }
 
   bool _isPrayerPassedToday(String prayerKey) {
@@ -147,10 +155,9 @@ class _PrayerTrackerScreenState extends State<PrayerTrackerScreen>
     final today = DateTime(now.year, now.month, now.day);
 
     if (period == 'weekly') {
-      int daysToSubtract = (today.weekday - _firstDayOfWeek) % 7;
-      if (daysToSubtract < 0) daysToSubtract += 7;
-      final weekStart = today.subtract(Duration(days: daysToSubtract));
-      final weekEnd = weekStart.add(const Duration(days: 6));
+      final daysToSubtract = _weekdayOffset(today.weekday);
+      final weekStart = DateTime(today.year, today.month, today.day - daysToSubtract);
+      final weekEnd = DateTime(weekStart.year, weekStart.month, weekStart.day + 6);
       return {'start': weekStart, 'end': weekEnd};
     } else if (period == 'monthly') {
       final monthStart = DateTime(today.year, today.month, 1);
@@ -194,33 +201,20 @@ class _PrayerTrackerScreenState extends State<PrayerTrackerScreen>
       trackerData: _trackerData,
       isPrayerPassedToday: _isPrayerPassedToday,
     );
+
+    _currentStreak = PrayerTrackerStatsCalculator.calculateCurrentStreak(
+      today: today,
+      trackerData: _trackerData,
+      isPrayerPassedToday: _isPrayerPassedToday,
+    );
   }
 
   Future<void> _loadPrayerTimesForSelectedDate() async {
-    try {
-      final storage = await StorageService.getInstance();
-      final location = storage.getLocation();
-      final lat = location['lat'] as double? ?? 0.0;
-      final lng = location['lng'] as double? ?? 0.0;
-      final method = storage.getInt('prayer_method', defaultValue: 3);
-      final school = storage.getInt('prayer_school', defaultValue: 0);
-
-      if (lat != 0.0 && lng != 0.0) {
-        final times = await OfflinePrayerService.getPrayerTimes(
-          latitude: lat,
-          longitude: lng,
-          method: method,
-          school: school,
-          date: _selectedDate,
-        );
-        if (mounted) {
-          setState(() {
-            _selectedDatePrayerTimes = times;
-          });
-        }
-      }
-    } catch (e) {
-      // ignore
+    final times = await _fetchPrayerTimesForDate(_selectedDate);
+    if (mounted && times != null) {
+      setState(() {
+        _selectedDatePrayerTimes = times;
+      });
     }
   }
 
@@ -246,11 +240,14 @@ class _PrayerTrackerScreenState extends State<PrayerTrackerScreen>
     final db = await DatabaseService.getInstance();
 
     final now = DateTime.now();
-    final minYear = _selectedYear < now.year ? _selectedYear : now.year;
-    final maxYear = _selectedYear > now.year ? _selectedYear : now.year;
-
     final storage = await StorageService.getInstance();
-    _firstDayOfWeek = storage.getInt('first_day_of_week', defaultValue: 1);
+    _firstDayOfWeek = storage.getInt('first_day_of_week', defaultValue: 1).clamp(1, 7);
+
+    final weeklyBounds = _getPeriodBounds('weekly');
+    int minYear = math.min(_selectedYear, math.min(now.year, _selectedMonth.year));
+    int maxYear = math.max(_selectedYear, math.max(now.year, _selectedMonth.year));
+    minYear = math.min(minYear, weeklyBounds['start']!.year);
+    maxYear = math.max(maxYear, weeklyBounds['end']!.year);
 
     final yearlyList = await db.getPrayerTrackerRange(
       '$minYear-01-01',
@@ -274,11 +271,37 @@ class _PrayerTrackerScreenState extends State<PrayerTrackerScreen>
     }
   }
 
+  bool _isFuturePrayer(DateTime date, String prayer) {
+    final now = DateTime.now();
+    final cleanDate = DateTime(date.year, date.month, date.day);
+    final cleanToday = DateTime(now.year, now.month, now.day);
+    if (cleanDate.isAfter(cleanToday)) return true;
+    if (cleanDate == cleanToday && !_isPrayerPassedToday(prayer)) return true;
+    return false;
+  }
+
   Future<void> _togglePrayerForDate(
     DateTime date,
     String prayer,
     int currentStatus,
   ) async {
+    if (currentStatus == 0 && _isFuturePrayer(date, prayer)) {
+      if (mounted) {
+        final isAr = TranslationService.isArabic;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              isAr
+                  ? 'لا يمكن تسجيل صلاة قبل دخول وقتها'
+                  : 'Cannot log a prayer before its time enters',
+            ),
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      }
+      return;
+    }
+
     final db = await DatabaseService.getInstance();
     int nextStatus = currentStatus > 0 ? 0 : 1;
     final dateStr = _formatDate(date);
@@ -448,14 +471,9 @@ class _PrayerTrackerScreenState extends State<PrayerTrackerScreen>
               mainAxisSpacing: 12,
               crossAxisSpacing: 12,
             ),
-            itemCount:
-                days.length +
-                ((days.first.weekday - _firstDayOfWeek) % 7 < 0
-                    ? (days.first.weekday - _firstDayOfWeek) % 7 + 7
-                    : (days.first.weekday - _firstDayOfWeek) % 7),
+            itemCount: days.length + _weekdayOffset(days.first.weekday),
             itemBuilder: (context, index) {
-              int emptySlots = (days.first.weekday - _firstDayOfWeek) % 7;
-              if (emptySlots < 0) emptySlots += 7;
+              final int emptySlots = _weekdayOffset(days.first.weekday);
 
               if (index < emptySlots) {
                 return const SizedBox.shrink();
@@ -882,6 +900,49 @@ class _PrayerTrackerScreenState extends State<PrayerTrackerScreen>
     return ListView(
       padding: const EdgeInsets.all(24),
       children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+          margin: const EdgeInsets.only(bottom: 24),
+          decoration: BoxDecoration(
+            color: const Color(0xFFE5C158).withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: const Color(0xFFE5C158).withValues(alpha: 0.35),
+            ),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.local_fire_department, color: Color(0xFFE5C158), size: 28),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      isAr ? 'سلسلة الالتزام الحالية' : 'Current Streak',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      isAr
+                          ? '$_currentStreak ${_currentStreak == 1 ? "يوم" : "أيام"} مكتملة'
+                          : '$_currentStreak consecutive full ${_currentStreak == 1 ? "day" : "days"}',
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFFE5C158),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
         if (allTotal == 0) ...[
           Container(
             padding: const EdgeInsets.all(16),
@@ -974,7 +1035,7 @@ class _PrayerTrackerScreenState extends State<PrayerTrackerScreen>
               ),
             ),
             Text(
-              total > 0 ? "${(prayedPct * 100).toInt()}%" : "—",
+              total > 0 ? "${(prayedPct * 100).round()}%" : "—",
               style: TextStyle(
                 fontSize: 24,
                 fontWeight: FontWeight.w300,

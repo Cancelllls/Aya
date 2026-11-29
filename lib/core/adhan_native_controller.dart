@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 class AdhanNativeController {
@@ -6,7 +7,7 @@ class AdhanNativeController {
 
   final MethodChannel _channel = const MethodChannel('com.adhan.app/alarm');
 
-  Future<void> schedulePrayerAlarm({
+  Future<bool> schedulePrayerAlarm({
     required int id,
     required DateTime time,
     required String mp3ResName,
@@ -21,12 +22,14 @@ class AdhanNativeController {
         'prayerName': prayerName,
         'enableVibration': enableVibration,
       });
+      return true;
     } on PlatformException catch (e) {
-      print("Failed to schedule native alarm: '${e.message}'.");
+      debugPrint("Failed to schedule native alarm: '${e.message}'.");
+      return false;
     }
   }
 
-  Future<void> schedulePreAdhanAlarm({
+  Future<bool> schedulePreAdhanAlarm({
     required int id,
     required DateTime time,
     required String prayerName,
@@ -41,24 +44,30 @@ class AdhanNativeController {
         'minutesBefore': minutesBefore,
         'alertMode': alertMode,
       });
+      return true;
     } on PlatformException catch (e) {
-      print("Failed to schedule pre-adhan native alarm: '${e.message}'.");
+      debugPrint("Failed to schedule pre-adhan native alarm: '${e.message}'.");
+      return false;
     }
   }
 
-  Future<void> cancelAlarm({required int id}) async {
+  Future<bool> cancelAlarm({required int id}) async {
     try {
       await _channel.invokeMethod('cancelAlarm', {'id': id});
+      return true;
     } on PlatformException catch (e) {
-      print("Failed to cancel native alarm: '${e.message}'.");
+      debugPrint("Failed to cancel native alarm: '${e.message}'.");
+      return false;
     }
   }
 
-  Future<void> cancelAllAlarms() async {
+  Future<bool> cancelAllAlarms() async {
     try {
       await _channel.invokeMethod('cancelAllAlarms');
+      return true;
     } on PlatformException catch (e) {
-      print("Failed to cancel all native alarms: '${e.message}'.");
+      debugPrint("Failed to cancel all native alarms: '${e.message}'.");
+      return false;
     }
   }
 
@@ -69,16 +78,18 @@ class AdhanNativeController {
         return res.cast<Map<dynamic, dynamic>>();
       }
     } on PlatformException catch (e) {
-      print("Failed to get scheduled alarms: '${e.message}'.");
+      debugPrint("Failed to get scheduled alarms: '${e.message}'.");
     }
     return [];
   }
 
-  Future<void> requestOemAutostart() async {
+  Future<bool> requestOemAutostart() async {
     try {
       await _channel.invokeMethod('openOemAutoStartSettings');
+      return true;
     } on PlatformException catch (e) {
-      print("Failed to open OEM autostart settings: '${e.message}'.");
+      debugPrint("Failed to open OEM autostart settings: '${e.message}'.");
+      return false;
     }
   }
 }

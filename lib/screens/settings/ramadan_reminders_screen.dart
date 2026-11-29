@@ -18,6 +18,7 @@ class _RamadanRemindersScreenState extends State<RamadanRemindersScreen> {
   late bool _imsakEnabled;
   late int _imsakOffset;
   late bool _iftarEnabled;
+  late bool _taraweehEnabled;
 
   @override
   void initState() {
@@ -28,10 +29,14 @@ class _RamadanRemindersScreenState extends State<RamadanRemindersScreen> {
     );
     _imsakOffset = widget.storage.getInt(
       'ramadan_imsak_offset',
-      defaultValue: 0,
+      defaultValue: 15,
     );
     _iftarEnabled = widget.storage.getBool(
       'ramadan_iftar_enabled',
+      defaultValue: true,
+    );
+    _taraweehEnabled = widget.storage.getBool(
+      'ramadan_taraweeh_enabled',
       defaultValue: true,
     );
   }
@@ -103,8 +108,10 @@ class _RamadanRemindersScreenState extends State<RamadanRemindersScreen> {
                               : 'Reminder offset before Fajr:',
                         ),
                         DropdownButton<int>(
-                          value: _imsakOffset,
-                          items: [0, 5, 10, 15].map((m) {
+                          value: [0, 5, 10, 15, 20, 30].contains(_imsakOffset)
+                              ? _imsakOffset
+                              : 15,
+                          items: [0, 5, 10, 15, 20, 30].map((m) {
                             return DropdownMenuItem<int>(
                               value: m,
                               child: Text(
@@ -145,6 +152,26 @@ class _RamadanRemindersScreenState extends State<RamadanRemindersScreen> {
                       _iftarEnabled = val;
                     });
                     await widget.storage.setBool('ramadan_iftar_enabled', val);
+                    _rescheduleAlarms();
+                  },
+                ),
+                const Divider(height: 1),
+                SwitchListTile(
+                  title: Text(isAr ? 'تذكير صلاة التراويح' : 'Taraweeh Reminder'),
+                  subtitle: Text(
+                    isAr
+                        ? 'تنبيه بعد دخول وقت العشاء بـ ١٥ دقيقة'
+                        : 'Reminder 15 minutes after Isha in Ramadan',
+                  ),
+                  value: _taraweehEnabled,
+                  onChanged: (val) async {
+                    setState(() {
+                      _taraweehEnabled = val;
+                    });
+                    await widget.storage.setBool(
+                      'ramadan_taraweeh_enabled',
+                      val,
+                    );
                     _rescheduleAlarms();
                   },
                 ),

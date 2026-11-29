@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_compass/flutter_compass.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../services/api_service.dart';
 import '../services/storage_service.dart';
 import '../services/translation_service.dart';
 
@@ -18,13 +19,19 @@ class QiblaScreen extends StatefulWidget {
 
 class _QiblaScreenState extends State<QiblaScreen>
     with SingleTickerProviderStateMixin {
+  static const MethodChannel _systemChannel = MethodChannel('com.quran.aya/system');
+
   double _qiblaAngle = 0;
+  double _declinationDeg = 0.0;
   double _startHeading = 0.0;
   double _endHeading = 0.0;
   double _manualHeading = 0.0;
   late AnimationController _animationController;
   late CurvedAnimation _curvedAnimation;
   String _locationName = "Cairo, Egypt";
+  bool _isUsingDefaultLocation = true;
+  bool _isUpdatingLocation = false;
+  bool _needsCalibration = false;
   Map<String, dynamic>? _lastLoadedLocation;
   StreamSubscription<CompassEvent>? _compassSubscription;
   bool _hasSensor = true;
@@ -71,44 +78,68 @@ class _QiblaScreenState extends State<QiblaScreen>
 
   void _initCompass() {
     try {
-      _compassSubscription = FlutterCompass.events?.listen(
+      final events = FlutterCompass.events;
+      if (events == null) {
+        if (mounted) setState(() => _hasSensor = false);
+        return;
+      }
+      _compassSubscription = events.listen(
         (event) {
-          if (mounted && event.heading != null) {
-            final target = (event.heading! + 360.0) % 360.0;
-            final current = _currentHeading;
-
-            double diff = target - (current % 360.0);
-            while (diff < -180.0) {
-              diff += 360.0;
-            }
-            while (diff > 180.0) {
-              diff -= 360.0;
-            }
-
-            _startHeading = current;
-            _endHeading = current + diff;
-
-            _animationController.forward(from: 0.0);
-
-            if (!_hasSensor) {
+          if (!mounted) return;
+          if (event.heading == null) {
+            if (_hasSensor) {
               setState(() {
-                _hasSensor = true;
+                _hasSensor = false;
+                _needsCalibration = false;
               });
             }
+            return;
+          }
+
+          final needsCal = event.accuracy == null || event.accuracy! >= 30.0;
+          if (needsCal != _needsCalibration) {
+            setState(() => _needsCalibration = needsCal);
+          }
+
+          // FlutterCompass reports magnetic north on Android; add declination for True North.
+          final target = (event.heading! + _declinationDeg + 360.0) % 360.0;
+          final current = _currentHeading;
+
+          double diff = target - (current % 360.0);
+          while (diff < -180.0) {
+            diff += 360.0;
+          }
+          while (diff > 180.0) {
+            diff -= 360.0;
+          }
+
+          _startHeading = current;
+          _endHeading = current + diff;
+
+          _animationController.forward(from: 0.0);
+
+          if (!_hasSensor) {
+            setState(() {
+              _hasSensor = true;
+            });
           }
         },
         onError: (err) {
           if (mounted) {
             setState(() {
               _hasSensor = false;
+              _needsCalibration = false;
             });
           }
         },
       );
     } catch (_) {
-      setState(() {
-        _hasSensor = false;
-      });
+      if (mounted) {
+        setState(() {
+          _hasSensor = false;
+          _needsCalibration = false;
+        });
+      }
     }
   }
 
@@ -158,7 +189,42 @@ class _QiblaScreenState extends State<QiblaScreen>
     setState(() {
       _qiblaAngle = qiblaDeg;
       _locationName = "${loc['city']}, ${loc['country']}";
+      _isUsingDefaultLocation = loc['source'] == 'default';
     });
+
+    unawaited(_refreshMagneticDeclination(lat, lng));
+  }
+
+  Future<void> _refreshMagneticDeclination(double lat, double lng) async {
+    try {
+      final decl = await _systemChannel.invokeMethod<double>(
+        'getMagneticDeclination',
+        {'latitude': lat, 'longitude': lng},
+      );
+      if (decl != null && mounted) {
+        _declinationDeg = decl;
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _detectGpsLocation() async {
+    if (_isUpdatingLocation) return;
+    setState(() => _isUpdatingLocation = true);
+    try {
+      final pos = await ApiService.getBestLocation();
+      if (pos != null) {
+        final info = await ApiService.reverseGeocode(pos.latitude, pos.longitude);
+        await widget.storage.setLocation(
+          info['city'] ?? 'My Location',
+          info['country'] ?? '',
+          pos.latitude,
+          pos.longitude,
+          'gps',
+        );
+        if (mounted) _calculateQiblaDirection();
+      }
+    } catch (_) {}
+    if (mounted) setState(() => _isUpdatingLocation = false);
   }
 
   @override
@@ -217,7 +283,66 @@ class _QiblaScreenState extends State<QiblaScreen>
                 ],
               ),
             ),
-            const SizedBox(height: 20),
+            if (_isUsingDefaultLocation) ...[
+              const SizedBox(height: 8),
+              ActionChip(
+                avatar: _isUpdatingLocation
+                    ? const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Color(0xFFE5C158),
+                        ),
+                      )
+                    : const Icon(
+                        Icons.my_location,
+                        size: 16,
+                        color: Color(0xFFE5C158),
+                      ),
+                label: Text(
+                  TranslationService.isArabic
+                      ? 'الموقع الافتراضي (القاهرة) — اضغط لتحديد موقعك'
+                      : 'Default location (Cairo) — Tap to detect GPS',
+                  style: const TextStyle(fontSize: 11),
+                ),
+                onPressed: _isUpdatingLocation ? null : _detectGpsLocation,
+              ),
+            ],
+            if (_hasSensor && _needsCalibration) ...[
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: Colors.amber.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: Colors.amber.withValues(alpha: 0.4),
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.explore_off_outlined,
+                      size: 16,
+                      color: Colors.amber,
+                    ),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        TranslationService.isArabic
+                            ? 'دقة البوصلة منخفضة — حرّك الهاتف على شكل ∞ للمعايرة'
+                            : 'Low compass accuracy — move device in a figure-8 to calibrate',
+                        style: const TextStyle(fontSize: 11, color: Colors.amber),
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            const SizedBox(height: 16),
 
             AnimatedBuilder(
               animation: _animationController,
@@ -461,7 +586,7 @@ class _QiblaScreenState extends State<QiblaScreen>
                 final double userLng = loc['longitude'] ?? 31.2357;
 
                 final url = Uri.parse(
-                  "https://www.google.com/maps/dir/?api=1&origin=$userLat,$userLng&destination=21.4225,39.8262&travelmode=driving",
+                  "https://www.google.com/maps/dir/?api=1&origin=$userLat,$userLng&destination=21.4225,39.8262",
                 );
                 try {
                   await launchUrl(url, mode: LaunchMode.externalApplication);

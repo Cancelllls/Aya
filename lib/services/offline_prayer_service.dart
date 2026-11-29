@@ -291,6 +291,17 @@ class OfflinePrayerService {
         await prefs.setString('widget_prayer_asr', today['a_str'] as String);
         await prefs.setString('widget_prayer_maghrib', today['m_str'] as String);
         await prefs.setString('widget_prayer_isha', today['i_str'] as String);
+
+        final fajrDt = DateTime.fromMillisecondsSinceEpoch(today['f_ms'] as int);
+        final maghribDt = DateTime.fromMillisecondsSinceEpoch(today['m_ms'] as int);
+        await prefs.setString(
+          'widget_prayer_fajr_24h',
+          _formatTimeWithFormat(fajrDt, true, false),
+        );
+        await prefs.setString(
+          'widget_prayer_maghrib_24h',
+          _formatTimeWithFormat(maghribDt, true, false),
+        );
       }
 
       await prefs.setString('widget_prayer_schedule_30d', scheduleJson);
@@ -333,6 +344,12 @@ class OfflinePrayerService {
     double? customFajr,
     double? customIsha,
   }) async {
+    int hijriOffset = 0;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      hijriOffset = prefs.getInt('hijri_day_offset') ?? 0;
+    } catch (_) {}
+
     final List<Map<String, dynamic>> monthData = [];
     final daysInMonth = DateTime(year, month + 1, 0).day;
 
@@ -347,7 +364,9 @@ class OfflinePrayerService {
         customFajr: customFajr,
         customIsha: customIsha,
       );
-      final hijri = HijriCalendar.fromDate(date);
+      final hijri = HijriCalendar.fromDate(
+        DateTime(date.year, date.month, date.day + hijriOffset),
+      );
 
       final monthNamesEn = [
         "January",

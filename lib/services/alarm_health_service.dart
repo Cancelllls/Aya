@@ -5,10 +5,12 @@ class AlarmHealthService {
     final alarms = await AdhanNativeController.instance.getScheduledAlarms();
 
     int activeCount = 0;
+    int activeMainCount = 0;
     int pastCount = 0;
 
     for (final alarm in alarms) {
       final bool isPast = alarm['isPast'] as bool? ?? false;
+      final bool isPreAdhan = alarm['isPreAdhan'] as bool? ?? false;
       if (isPast) {
         pastCount++;
         final int? id = alarm['id'] as int?;
@@ -17,14 +19,16 @@ class AlarmHealthService {
         }
       } else {
         activeCount++;
+        if (!isPreAdhan) activeMainCount++;
       }
     }
 
     return {
       'total': alarms.length,
       'active': activeCount,
+      'activeMain': activeMainCount,
       'cleanedPast': pastCount,
-      'isHealthy': activeCount >= 5,
+      'isHealthy': activeMainCount >= 5,
     };
   }
 }

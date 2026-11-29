@@ -36,13 +36,20 @@ class AdhanLockscreenActivity : Activity() {
             )
         }
 
-        // Determine language from SharedPreferences / System Locale
+        // Determine language consistently with AdhanBroadcastReceiver
         val prefs = getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
-        val savedLang = prefs.getString("flutter.app_language", null)
-            ?: prefs.getString("flutter.language", null)
-            ?: Locale.getDefault().language
-
-        val isAr = savedLang == "ar"
+        val notifLang = prefs.getString("flutter.notification_lang", "follow_app") ?: "follow_app"
+        val isAr = when (notifLang) {
+            "ar" -> true
+            "en" -> false
+            else -> if (prefs.contains("flutter.lang_code")) {
+                prefs.getString("flutter.lang_code", "ar") == "ar"
+            } else if (prefs.contains("flutter.widget_is_arabic")) {
+                prefs.getBoolean("flutter.widget_is_arabic", true)
+            } else {
+                Locale.getDefault().language == "ar"
+            }
+        }
 
         // Receive raw prayer name
         val rawPrayerName = intent.getStringExtra("PRAYER_NAME") ?: "dhuhr"

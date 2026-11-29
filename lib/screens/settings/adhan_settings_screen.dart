@@ -2024,6 +2024,7 @@ class _AdhanSettingsScreenState extends State<AdhanSettingsScreen> {
                         if (val != null) {
                           await _storage?.setInt('hijri_day_offset', val);
                           setState(() {});
+                          _debouncedReschedule();
                         }
                       },
                     ),

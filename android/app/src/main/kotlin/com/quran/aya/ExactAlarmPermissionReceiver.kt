@@ -16,6 +16,8 @@ class ExactAlarmPermissionReceiver : BroadcastReceiver() {
                         "FlutterSharedPreferences", Context.MODE_PRIVATE
                     )
                     prefs.edit().putBoolean("flutter.alarm_permission_just_granted", true).apply()
+                    BootReceiver.rescheduleAlarms(context)
+                    WidgetUtils.updateAllWidgets(context)
                 }
             }
         }

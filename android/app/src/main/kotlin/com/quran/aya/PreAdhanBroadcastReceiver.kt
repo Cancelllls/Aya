@@ -57,9 +57,13 @@ class PreAdhanBroadcastReceiver : BroadcastReceiver() {
             else -> rawPrayerName
         }
 
-        val storedPreMode = prefs.getString("flutter.pre_adhan_${pKey}_mode", null)
-            ?: prefs.getString("flutter.pre_adhan_alert_mode", alertMode)
-        val effectiveAlertMode = storedPreMode ?: alertMode
+        val effectiveAlertMode = if (isWarning || isEarly || isIqamah || isJumuah) {
+            alertMode
+        } else {
+            prefs.getString("flutter.pre_adhan_${pKey}_mode", null)
+                ?: prefs.getString("flutter.pre_adhan_alert_mode", alertMode)
+                ?: alertMode
+        }
 
         if (effectiveAlertMode == "off") return
 

@@ -80,6 +80,7 @@ class _SettingsScreenState extends State<SettingsScreen>
   bool _eveningAzkarReminder = true;
   bool _todaysVerseReminder = true;
   bool _islamicEventsEnabled = true;
+  bool _prayerTrackerReminder = true;
 
   // New settings options
   bool _use24hFormat = false;
@@ -152,6 +153,10 @@ class _SettingsScreenState extends State<SettingsScreen>
     );
     _islamicEventsEnabled = widget.storage.getBool(
       'islamic_events_enabled',
+      defaultValue: true,
+    );
+    _prayerTrackerReminder = widget.storage.getBool(
+      'prayer_tracker_reminder',
       defaultValue: true,
     );
     _firstDayOfWeek = widget.storage.getInt(
