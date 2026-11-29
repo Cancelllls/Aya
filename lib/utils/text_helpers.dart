@@ -1,29 +1,6 @@
 import 'package:flutter/material.dart';
 import '../services/translation_service.dart';
-
-/// Remove Arabic diacritics and normalize for search.
-///
-/// Normalizes:  أ إ آ ٱ ء → ا   (hamza variants, alef wasla, bare hamza)
-///              َ ً ُ ٌ ِ ٍ ْ ّ   → removed (diacritics)
-///              ۖ ۗ ۘ ۙ ۚ ۛ ۜ ۢ ۣ ۤ ۥ ۦ ۧ ۨ ۩ → removed (Quran annotation marks)
-///              ة               → ه   (teh marbuta)
-///              ى               → ي   (alef maksura)
-///
-/// Consecutive alefs are collapsed (ءَا → اا → ا).
-String stripTashkeel(String input) {
-  var result = input
-      .replaceAll(RegExp(r'[ً-ٰٟۖ-ۭ]'), '')
-      .replaceAll(RegExp(r'[أإآٱء]'), 'ا')
-      .replaceAll('ة', 'ه')
-      .replaceAll('ى', 'ي')
-      .replaceAll('ـ', '') // tatweel (kashida)
-      .replaceAll('﻿', ''); // BOM (byte-order mark from JSON)
-  // Collapse consecutive alefs (e.g. ءَا → اا → ا)
-  while (result.contains('اا')) {
-    result = result.replaceAll('اا', 'ا');
-  }
-  return result;
-}
+export 'arabic_normalizer.dart';
 
 /// Format a "HH:mm (TZ)" prayer-time string to 12h or 24h display.
 String formatPrayerTime(String rawTime, {bool use24h = false}) {

@@ -95,6 +95,9 @@ class _QuranScreenState extends State<QuranScreen> {
         setState(() {
           _ayahSearchResults = results;
           _isSearchingAyahs = false;
+          if (_filteredSurahList.isEmpty && results.isNotEmpty) {
+            _activeSearchTab = 1;
+          }
         });
       }
     } catch (e) {
@@ -508,8 +511,8 @@ class _QuranScreenState extends State<QuranScreen> {
             ? (match['text_arabic'] ?? '')
             : (match['text_english'] ?? '');
         final String? snippet = isArabicSearch
-            ? (match['snippet_arabic'] as String?)
-            : (match['snippet_english'] as String?) ;
+            ? null
+            : (match['snippet_english'] as String?);
         final String displayText = (snippet != null && snippet.contains('<mark>'))
             ? snippet
             : rawText;

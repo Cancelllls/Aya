@@ -6,12 +6,14 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import '../models/quran_models.dart';
 import '../services/translation_service.dart';
+import '../utils/text_helpers.dart';
 
 class ShareAyahDialog extends StatefulWidget {
   final Ayah? ayah;
   final List<Ayah>? ayahs;
   final String surahName;
   final int surahNumber;
+  final String fontFamily;
 
   const ShareAyahDialog({
     super.key,
@@ -19,6 +21,7 @@ class ShareAyahDialog extends StatefulWidget {
     this.ayahs,
     required this.surahName,
     required this.surahNumber,
+    this.fontFamily = 'Amiri',
   });
 
   @override
@@ -106,7 +109,10 @@ class _ShareAyahDialogState extends State<ShareAyahDialog> {
           _globalKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
       if (boundary == null) return;
 
-      final ui.Image image = await boundary.toImage(pixelRatio: 3.0);
+      final maxRatio = boundary.size.height > 0
+          ? (4096.0 / boundary.size.height).clamp(1.0, 2.5)
+          : 2.5;
+      final ui.Image image = await boundary.toImage(pixelRatio: maxRatio);
       final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
       if (byteData == null) return;
 
@@ -295,12 +301,17 @@ class _ShareAyahDialogState extends State<ShareAyahDialog> {
                             size: 16,
                           ),
                           const SizedBox(width: 8),
-                          Text(
-                            _headerRefText,
-                            style: TextStyle(
-                              color: themeConfig['accentColor'] as Color,
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
+                          Flexible(
+                            child: Text(
+                              _headerRefText,
+                              textAlign: TextAlign.center,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: themeConfig['accentColor'] as Color,
+                                fontSize: 13,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                           ),
                           const SizedBox(width: 8),
@@ -322,7 +333,7 @@ class _ShareAyahDialogState extends State<ShareAyahDialog> {
                                 TextSpan(
                                   text: "${_ayahList[i].text} ",
                                   style: TextStyle(
-                                    fontFamily: 'Amiri',
+                                    fontFamily: widget.fontFamily,
                                     fontSize: 22,
                                     height: 2.0,
                                     fontWeight: FontWeight.bold,
@@ -331,13 +342,14 @@ class _ShareAyahDialogState extends State<ShareAyahDialog> {
                                 ),
                                 if (_includeAyahNumbers)
                                   TextSpan(
-                                    text: "﴿${_ayahList[i].numberInSurah}﴾ ",
-                                    style: const TextStyle(
-                                      fontFamily: 'Amiri',
+                                    text:
+                                        "﴿${TranslationService.isArabic ? toArabicDigits(_ayahList[i].numberInSurah) : _ayahList[i].numberInSurah}﴾ ",
+                                    style: TextStyle(
+                                      fontFamily: widget.fontFamily,
                                       fontSize: 20,
                                       height: 2.0,
                                       fontWeight: FontWeight.bold,
-                                      color: Color(0xFFE5C158),
+                                      color: const Color(0xFFE5C158),
                                     ),
                                   ),
                               ],

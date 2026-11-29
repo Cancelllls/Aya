@@ -1,10 +1,21 @@
 part of 'surah_reader_screen.dart';
 
 extension SurahReaderActions on _SurahReaderScreenState {
+  static String _normalizeDefaultTafsirId(String raw) {
+    if (raw == 'ar.miqbas') return 'ar.ibnkathir';
+    if (raw == 'en.maududi') return 'en.maarif';
+    return raw.isEmpty ? 'ar.muyassar' : raw;
+  }
+
   void _showTafseerDialog(Ayah ayah) {
     final Map<String, String> loadedTafsirs = {};
+    final Set<String> loadingTafsirs = {};
+    final Set<String> failedTafsirs = {};
+    final activeTafsirId = _normalizeDefaultTafsirId(
+      widget.storage.getString('default_tafsir', defaultValue: 'ar.muyassar'),
+    );
     if (ayah.tafseer.trim().isNotEmpty) {
-      loadedTafsirs['ar.muyassar'] = ayah.tafseer;
+      loadedTafsirs[activeTafsirId] = ayah.tafseer;
     }
 
     String selectedLang = TranslationService.isArabic ? 'ar' : 'en'; // 'ar' or 'en'
@@ -97,17 +108,35 @@ extension SurahReaderActions on _SurahReaderScreenState {
                       itemBuilder: (context, idx) {
                         final edition = filteredTafsirs[idx];
                         final hasLoaded = loadedTafsirs.containsKey(edition.identifier);
+                        final hasFailed = failedTafsirs.contains(edition.identifier);
 
-                        if (!hasLoaded) {
-                          // Fetch in background & trigger rebuild on load
+                        if (!hasLoaded &&
+                            !hasFailed &&
+                            !loadingTafsirs.contains(edition.identifier)) {
+                          loadingTafsirs.add(edition.identifier);
+                          // Fetch once per edition without re-triggering on rebuild
                           ApiService.fetchTafsirTextForAyah(
                             edition.identifier,
                             _currentSurah.number,
                             ayah.numberInSurah,
                           ).then((text) {
+                            loadingTafsirs.remove(edition.identifier);
+                            final isOfflineFallback =
+                                text.startsWith('Tafsir for this verse is unavailable offline') ||
+                                text.startsWith('التفسير غير متوفر لهذه الآية دون إنترنت');
                             if (context.mounted) {
                               sheetSetState(() {
+                                if (isOfflineFallback) {
+                                  failedTafsirs.add(edition.identifier);
+                                }
                                 loadedTafsirs[edition.identifier] = text;
+                              });
+                            }
+                          }).catchError((_) {
+                            loadingTafsirs.remove(edition.identifier);
+                            if (context.mounted) {
+                              sheetSetState(() {
+                                failedTafsirs.add(edition.identifier);
                               });
                             }
                           });
@@ -177,7 +206,7 @@ extension SurahReaderActions on _SurahReaderScreenState {
                                   ),
                                 ),
                                 const Divider(height: 16),
-                                if (!hasLoaded)
+                                if (!hasLoaded && !hasFailed)
                                   const Padding(
                                     padding: EdgeInsets.symmetric(vertical: 12.0),
                                     child: Center(
@@ -191,10 +220,16 @@ extension SurahReaderActions on _SurahReaderScreenState {
                                       ),
                                     ),
                                   )
-                                else
+                                else ...[
                                   Text(
-                                    tafsirText.isNotEmpty ? tafsirText : (isAr ? 'التفسير غير متوفر لهذه الآية' : 'Tafsir not available'),
-                                    textDirection: edition.language == 'en' ? TextDirection.ltr : TextDirection.rtl,
+                                    tafsirText.isNotEmpty
+                                        ? tafsirText
+                                        : (isAr
+                                              ? 'التفسير غير متوفر لهذه الآية'
+                                              : 'Tafsir not available'),
+                                    textDirection: edition.language == 'en'
+                                        ? TextDirection.ltr
+                                        : TextDirection.rtl,
                                     style: TextStyle(
                                       fontFamily: edition.language == 'en' ? null : 'Amiri',
                                       fontSize: 14,
@@ -202,6 +237,24 @@ extension SurahReaderActions on _SurahReaderScreenState {
                                       color: theme.textTheme.bodyLarge?.color,
                                     ),
                                   ),
+                                  if (hasFailed)
+                                    Align(
+                                      alignment: AlignmentDirectional.centerEnd,
+                                      child: TextButton.icon(
+                                        onPressed: () {
+                                          sheetSetState(() {
+                                            failedTafsirs.remove(edition.identifier);
+                                            loadedTafsirs.remove(edition.identifier);
+                                          });
+                                        },
+                                        icon: const Icon(Icons.refresh, size: 16, color: Color(0xFFE5C158)),
+                                        label: Text(
+                                          isAr ? 'إعادة المحاولة' : 'Retry',
+                                          style: const TextStyle(color: Color(0xFFE5C158)),
+                                        ),
+                                      ),
+                                    ),
+                                ],
                               ],
                             ),
                           ),
@@ -219,12 +272,14 @@ extension SurahReaderActions on _SurahReaderScreenState {
   }
 
   void _shareAyahAsImage(Ayah ayah) {
+    final fontFamily = _getArabicTextStyle(22).fontFamily ?? 'Amiri';
     showDialog(
       context: context,
       builder: (ctx) => ShareAyahDialog(
         ayah: ayah,
         surahName: _currentSurah.name,
         surahNumber: _currentSurah.number,
+        fontFamily: fontFamily,
       ),
     );
   }
@@ -235,6 +290,7 @@ extension SurahReaderActions on _SurahReaderScreenState {
     final selectedAyahsList = _ayahList
         .where((a) => sorted.contains(a.numberInSurah))
         .toList();
+    final fontFamily = _getArabicTextStyle(22).fontFamily ?? 'Amiri';
 
     showDialog(
       context: context,
@@ -242,6 +298,7 @@ extension SurahReaderActions on _SurahReaderScreenState {
         ayahs: selectedAyahsList,
         surahName: _currentSurah.name,
         surahNumber: _currentSurah.number,
+        fontFamily: fontFamily,
       ),
     );
   }

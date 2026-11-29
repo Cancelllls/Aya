@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 import '../services/translation_service.dart';
@@ -6,9 +7,30 @@ import 'flavor.dart';
 /// Google Play in-app purchase donations.
 /// Only compiled when `--dart-define=GOOGLE_PLAY=true`.
 class GooglePlayDonation {
+  static StreamSubscription<List<PurchaseDetails>>? _purchaseSubscription;
+
+  static void _ensurePurchaseListener() {
+    _purchaseSubscription ??= InAppPurchase.instance.purchaseStream.listen(
+      (purchases) async {
+        for (final purchase in purchases) {
+          if ((purchase.status == PurchaseStatus.purchased ||
+                  purchase.status == PurchaseStatus.restored) &&
+              purchase.pendingCompletePurchase) {
+            try {
+              await InAppPurchase.instance.completePurchase(purchase);
+            } catch (_) {}
+          }
+        }
+      },
+      onError: (_) {},
+    );
+  }
+
   /// Build the IAP donation buttons shown inside the dialog.
   static Future<Widget?> buildIapButtons(BuildContext context) async {
     if (!kIsGooglePlay) return null;
+
+    _ensurePurchaseListener();
 
     final available = await InAppPurchase.instance.isAvailable();
     if (!available) return null;

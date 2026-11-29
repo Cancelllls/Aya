@@ -680,46 +680,6 @@ class _SurahReaderScreenState extends State<SurahReaderScreen>
                             ],
                           ),
                           const SizedBox(height: 16),
-                          // ── Transliteration Toggle (3.2) ──
-                          SwitchListTile(
-                            contentPadding: EdgeInsets.zero,
-                            activeThumbColor: const Color(0xFFE5C158),
-                            title: Text(
-                              TranslationService.isArabic ? 'النطق الصوتي (Transliteration)' : 'Phonetic Transliteration',
-                              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-                            ),
-                            subtitle: Text(
-                              TranslationService.isArabic ? 'عرض كيفية نطق الآيات بالحروف اللاتينية' : 'Show Romanized pronunciation guide under ayahs',
-                              style: TextStyle(fontSize: 11, color: theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.6)),
-                            ),
-                            value: widget.storage.getBool('show_transliteration', defaultValue: false),
-                            onChanged: (val) {
-                              widget.storage.setBool('show_transliteration', val);
-                              setModalState(() {});
-                              setState(() {});
-                            },
-                          ),
-                          const SizedBox(height: 12),
-                          // ── Asbab Al-Nuzul Toggle (1.3) ──
-                          SwitchListTile(
-                            contentPadding: EdgeInsets.zero,
-                            activeThumbColor: const Color(0xFFE5C158),
-                            title: Text(
-                              TranslationService.isArabic ? 'أسباب النزول' : 'Asbab Al-Nuzul (Context)',
-                              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-                            ),
-                            subtitle: Text(
-                              TranslationService.isArabic ? 'عرض سياق وأسباب نزول الآيات عند فتح التفسير' : 'Show historical revelation context in Tafsir modal',
-                              style: TextStyle(fontSize: 11, color: theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.6)),
-                            ),
-                            value: widget.storage.getBool('show_asbab_nuzul', defaultValue: true),
-                            onChanged: (val) {
-                              widget.storage.setBool('show_asbab_nuzul', val);
-                              setModalState(() {});
-                              setState(() {});
-                            },
-                          ),
-                          const SizedBox(height: 16),
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [

@@ -228,6 +228,18 @@ class StorageService {
       readingTracker.getLastReadAyahForSurah(surahNum);
 
   // --- Last Audio Position (Delegated to ReadingTrackerStore) ---
+  Future<void> saveLastAudioPosition({
+    required int surahNum,
+    required int ayahNum,
+    required String reciter,
+    required String surahName,
+  }) => readingTracker.saveLastAudioPosition(
+    surahNum: surahNum,
+    ayahNum: ayahNum,
+    reciter: reciter,
+    surahName: surahName,
+  );
+
   Future<void> saveLastAudioTimestamp(int positionMs) =>
       readingTracker.saveLastAudioTimestamp(positionMs);
 

@@ -60,6 +60,10 @@ class HadithDatabaseService {
         'downloaded_at': DateTime.now().millisecondsSinceEpoch,
       }, conflictAlgorithm: ConflictAlgorithm.replace);
 
+      await txn.execute(
+        'DELETE FROM hadiths_fts WHERE rowid IN (SELECT id FROM hadiths WHERE book_id = ?)',
+        [dbBookId],
+      );
       await txn.delete('hadiths', where: 'book_id = ?', whereArgs: [dbBookId]);
 
       final batch = txn.batch();
@@ -81,10 +85,10 @@ class HadithDatabaseService {
         });
       }
       await batch.commit(noResult: true);
-      // Populate FTS5 index
+      // Populate FTS5 index with explicit rowid = hadiths.id
       await txn.execute(
-        'INSERT INTO hadiths_fts(search_arabic, search_english) '
-        'SELECT search_arabic, search_english FROM hadiths '
+        'INSERT INTO hadiths_fts(rowid, search_arabic, search_english) '
+        'SELECT id, search_arabic, search_english FROM hadiths '
         'WHERE book_id = ?',
         [dbBookId],
       );
@@ -120,13 +124,26 @@ class HadithDatabaseService {
   Future<List<Map<String, dynamic>>> searchAllHadiths(
     String lang, String query, int limit,
     {List<String>? excludeBookIds}) async {
-    final cleanQuery = stripTashkeel(query).toLowerCase();
+    final cleanQuery = stripTashkeel(query)
+        .replaceAll('"', '')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim()
+        .toLowerCase();
     final langPrefix = '${lang}_%';
-    final intQuery = int.tryParse(query);
+    final intQuery = int.tryParse(query.trim());
+    if (cleanQuery.isEmpty && intQuery == null) return [];
 
     // FTS5 MATCH for instant cross-book search
     try {
       if (intQuery != null) {
+        if (cleanQuery.isEmpty || cleanQuery == intQuery.toString()) {
+          return await _db.query(
+            'hadiths',
+            where: 'book_id LIKE ? AND hadith_number = ?',
+            whereArgs: [langPrefix, intQuery],
+            limit: limit,
+          );
+        }
         return await _db.rawQuery(
           'SELECT h.*, '
           'snippet(hadiths_fts, 0, \'<mark>\', \'</mark>\', \'...\', 15) as snippet_arabic, '
@@ -150,7 +167,7 @@ class HadithDatabaseService {
       );
     } catch (_) {
       // Fallback: LIKE
-      final p = '%${stripTashkeel(query).toLowerCase()}%';
+      final p = '%$cleanQuery%';
       if (intQuery != null) {
         return await _db.query('hadiths',
           where: 'book_id LIKE ? AND (hadith_number = ? OR search_arabic LIKE ? OR search_english LIKE ?)',

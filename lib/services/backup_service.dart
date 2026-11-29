@@ -7,81 +7,70 @@ import '../services/database_service.dart';
 
 /// Backup & restore bookmarks, settings, azkar, and prayer tracker data.
 class BackupService {
+  static const _excludedSettingsKeys = {
+    'hadith_bookmarks',
+    'quran_bookmarks',
+    'my_azkar_json',
+    'custom_dhikrs',
+  };
+
+  static bool _isTransientPrefKey(String key) {
+    return _excludedSettingsKeys.contains(key) ||
+        key.startsWith('widget_') ||
+        key.startsWith('cache_') ||
+        key.startsWith('sharh_') ||
+        key.startsWith('last_fetch_') ||
+        key.startsWith('translation_cache_');
+  }
+
   static Future<Map<String, dynamic>> exportData() async {
     final storage = await StorageService.getInstance();
     final db = await DatabaseService.getInstance();
+    final prefs = StorageService.prefs;
 
     final bookmarks = storage.getStringList('hadith_bookmarks') ?? [];
     final quranBookmarks = storage.getStringList('quran_bookmarks') ?? [];
+    final sqliteBookmarks = await db.getBookmarks();
+    final sqliteCustomDhikrs = await db.getCustomDhikrs();
+    final myAzkarJson = storage.getString('my_azkar_json');
 
-    // Collect settings as proper types
+    // Collect only explicitly stored settings with exact runtime types.
     final settings = <String, dynamic>{};
-    final strKeys = [
-      'prayer_method',
-      'prayer_school',
-      'adhan_alert_mode',
-      'pre_adhan_alert_mode',
-      'quran_font',
-      'theme_preset',
-      'lang_code',
-      'reading_mode',
-    ];
-    for (var key in strKeys) {
-      final v = storage.getString(key);
-      if (v.isNotEmpty) settings[key] = v;
-    }
-    final intKeys = [
-      'calc_method',
-      'asr_method',
-      'first_day_of_week',
-      'pre_adhan_duration',
-      'focus_lock_duration',
-    ];
-    for (var key in intKeys) {
-      final v = storage.getInt(key, defaultValue: -999);
-      if (v != -999) settings[key] = v;
-    }
-    final dblKeys = ['custom_fajr_angle', 'custom_isha_angle'];
-    for (var key in dblKeys) {
-      final v = storage.getDouble(key, defaultValue: -1.0);
-      if (v != -1.0) settings[key] = v;
-    }
-    final boolKeys = [
-      'morning_azkar_reminder',
-      'evening_azkar_reminder',
-      'todays_verse_reminder',
-      'ramadan_imsak_enabled',
-      'ramadan_iftar_enabled',
-      'islamic_events_enabled',
-      'swipe_surah_navigation',
-      'hide_full_surah_disclaimer',
-      'use_24h_format',
-      'continuous_play',
-      'auto_bookmark',
-    ];
-    for (var key in boolKeys) {
-      final v = storage.getBool(key);
-      settings[key] = v;
+    for (final key in prefs.getKeys()) {
+      if (_isTransientPrefKey(key)) continue;
+      final val = prefs.get(key);
+      if (val is String || val is bool || val is int || val is double || val is List<String>) {
+        settings[key] = val;
+      }
     }
 
-    final azkar = storage.getStringList('custom_dhikrs') ?? [];
+    final rawLegacyAzkar = prefs.get('custom_dhikrs');
+    final azkar = rawLegacyAzkar is List
+        ? rawLegacyAzkar.map((e) => e.toString()).toList()
+        : (rawLegacyAzkar is String && rawLegacyAzkar.isNotEmpty
+              ? [rawLegacyAzkar]
+              : <String>[]);
 
-    // Prayer tracker — convert int values to int for safe JSON encoding
+    // Prayer tracker — preserve string 'date' column while converting statuses to int.
     final rawTracker = await db.getPrayerTrackerRange(
       '2020-01-01',
-      '2030-01-01',
+      '2035-01-01',
     );
     final tracker = rawTracker.map((row) {
-      return row.map(
-        (k, v) => MapEntry(k, v is int ? v : int.tryParse(v.toString()) ?? 0),
-      );
+      return row.map((k, v) {
+        if (k == 'date') return MapEntry(k, v?.toString() ?? '');
+        return MapEntry(k, v is int ? v : int.tryParse(v.toString()) ?? 0);
+      });
     }).toList();
 
     return {
-      'version': 1,
+      'version': 2,
       'exported_at': DateTime.now().toIso8601String(),
       'bookmarks': bookmarks,
       'quran_bookmarks': quranBookmarks,
+      'sqlite_bookmarks': sqliteBookmarks,
+      'sqlite_custom_dhikrs': sqliteCustomDhikrs,
+      if (myAzkarJson.isNotEmpty) 'my_azkar_json': myAzkarJson,
       'settings': settings,
       'custom_azkar': azkar,
       'prayer_tracker': tracker,
@@ -93,17 +82,61 @@ class BackupService {
     final db = await DatabaseService.getInstance();
     int imported = 0;
 
-    final bookmarks = (data['bookmarks'] as List?)?.cast<String>() ?? [];
+    final bookmarks = (data['bookmarks'] as List?)?.map((e) => e.toString()).toList() ?? [];
     if (bookmarks.isNotEmpty) {
       await storage.setStringList('hadith_bookmarks', bookmarks);
       imported++;
     }
 
-    final qbm = (data['quran_bookmarks'] as List?)?.cast<String>() ?? [];
+    final qbm = (data['quran_bookmarks'] as List?)?.map((e) => e.toString()).toList() ?? [];
     if (qbm.isNotEmpty) {
       await storage.setStringList('quran_bookmarks', qbm);
       imported++;
     }
+
+    final sqliteBookmarks = data['sqlite_bookmarks'] as List? ?? [];
+    for (final row in sqliteBookmarks) {
+      if (row is! Map) continue;
+      final surahNum = row['surah_number'] is int
+          ? row['surah_number'] as int
+          : int.tryParse(row['surah_number']?.toString() ?? '') ?? 0;
+      final ayahNum = row['ayah_number'] is int
+          ? row['ayah_number'] as int
+          : int.tryParse(row['ayah_number']?.toString() ?? '') ?? 1;
+      final surahName = (row['surah_name'] ?? '').toString();
+      if (surahNum > 0) {
+        await db.addBookmark(surahNum, surahName, ayahNum);
+      }
+    }
+    if (sqliteBookmarks.isNotEmpty) imported++;
+
+    final myAzkarJson = data['my_azkar_json']?.toString() ?? '';
+    if (myAzkarJson.isNotEmpty) {
+      await storage.setString('my_azkar_json', myAzkarJson);
+      imported++;
+    }
+
+    final sqliteCustomDhikrs = data['sqlite_custom_dhikrs'] as List? ?? [];
+    for (final row in sqliteCustomDhikrs) {
+      if (row is! Map) continue;
+      final id = (row['id'] ?? '').toString();
+      final name = (row['name'] ?? '').toString();
+      if (id.isEmpty || name.isEmpty) continue;
+      final count = row['current_count'] is int
+          ? row['current_count'] as int
+          : int.tryParse(row['current_count']?.toString() ?? '') ?? 0;
+      await db.addCustomDhikr(
+        id: id,
+        name: name,
+        arabic: (row['arabic'] ?? '').toString(),
+        translation: (row['translation'] ?? '').toString(),
+        target: row['target'] is int
+            ? row['target'] as int
+            : int.tryParse(row['target']?.toString() ?? '') ?? 33,
+        currentCount: count,
+      );
+    }
+    if (sqliteCustomDhikrs.isNotEmpty) imported++;
 
     final settings = data['settings'] as Map<String, dynamic>? ?? {};
     for (var e in settings.entries) {
@@ -111,9 +144,17 @@ class BackupService {
         await storage.setString(e.key, e.value as String);
       } else if (e.value is bool) {
         await storage.setBool(e.key, e.value as bool);
+      } else if (e.value is List) {
+        await storage.setStringList(
+          e.key,
+          (e.value as List).map((v) => v.toString()).toList(),
+        );
       } else if (e.value is num) {
         if (e.key == 'custom_fajr_angle' ||
             e.key == 'custom_isha_angle' ||
+            e.key == 'latitude' ||
+            e.key == 'longitude' ||
+            e.key == 'quran_font_size' ||
             e.value is double) {
           await storage.setDouble(e.key, (e.value as num).toDouble());
         } else {
@@ -123,7 +164,7 @@ class BackupService {
     }
     if (settings.isNotEmpty) imported++;
 
-    final azkar = (data['custom_azkar'] as List?)?.cast<String>() ?? [];
+    final azkar = (data['custom_azkar'] as List?)?.map((e) => e.toString()).toList() ?? [];
     if (azkar.isNotEmpty) {
       await storage.setStringList('custom_dhikrs', azkar);
       imported++;
@@ -133,12 +174,12 @@ class BackupService {
     for (var item in tracker) {
       if (item is! Map) continue;
       final date = (item['date'] ?? '').toString();
-      if (date.isEmpty) continue;
+      if (date.isEmpty || date == '0') continue;
       for (var prayer in ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha']) {
         final v = item[prayer];
         if (v == null) continue;
         final status = v is int ? v : int.tryParse(v.toString()) ?? 0;
-        if (status > 0) await db.updatePrayerTracker(date, prayer, status);
+        if (status >= 0) await db.updatePrayerTracker(date, prayer, status);
       }
     }
     if (tracker.isNotEmpty) imported++;

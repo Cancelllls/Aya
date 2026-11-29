@@ -1,20 +1,7 @@
 import 'dart:io';
 import 'dart:convert';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-
-String stripTashkeel(String input) {
-  var result = input
-      .replaceAll(RegExp(r'[ً-ٰٟۖ-ۭ]'), '')
-      .replaceAll(RegExp(r'[أإآٱء]'), 'ا')
-      .replaceAll('ة', 'ه')
-      .replaceAll('ى', 'ي')
-      .replaceAll('ـ', '')
-      .replaceAll('﻿', '');
-  while (result.contains('اا')) {
-    result = result.replaceAll('اا', 'ا');
-  }
-  return result;
-}
+import 'package:aya_app/utils/arabic_normalizer.dart';
 
 Future<void> main() async {
   print('=== Generating Aya Pre-Seeded SQLite Database (aya_seed.db) ===');
@@ -136,6 +123,91 @@ Future<void> main() async {
       );
     ''');
 
+    await db.execute('''
+      CREATE TABLE monthly_prayer_cache (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        year INTEGER NOT NULL,
+        month INTEGER NOT NULL,
+        day INTEGER NOT NULL,
+        fajr TEXT, sunrise TEXT, dhuhr TEXT, asr TEXT,
+        maghrib TEXT, isha TEXT, sunset TEXT, imsak TEXT,
+        hijri_day TEXT, hijri_month TEXT, hijri_year TEXT,
+        cached_at INTEGER NOT NULL,
+        UNIQUE(year, month, day)
+      );
+    ''');
+
+    await db.execute('''
+      CREATE TABLE audio_downloads (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        reciter_id TEXT NOT NULL,
+        audio_type TEXT NOT NULL,
+        local_path TEXT NOT NULL,
+        file_size INTEGER,
+        downloaded_at INTEGER NOT NULL,
+        UNIQUE(reciter_id, audio_type)
+      );
+    ''');
+
+    await db.execute('''
+      CREATE TABLE extra_tafsirs (
+        edition_id TEXT NOT NULL,
+        surah_number INTEGER NOT NULL,
+        ayah_number INTEGER NOT NULL,
+        text TEXT NOT NULL,
+        PRIMARY KEY(edition_id, surah_number, ayah_number)
+      );
+    ''');
+
+    await db.execute('''
+      CREATE TABLE extra_translations (
+        edition_id TEXT NOT NULL,
+        surah_number INTEGER NOT NULL,
+        ayah_number INTEGER NOT NULL,
+        text TEXT NOT NULL,
+        PRIMARY KEY(edition_id, surah_number, ayah_number)
+      );
+    ''');
+
+    await db.execute('''
+      CREATE TABLE hadith_books (
+        book_id TEXT PRIMARY KEY,
+        lang TEXT NOT NULL,
+        downloaded_at INTEGER NOT NULL
+      );
+    ''');
+
+    await db.execute('''
+      CREATE TABLE hadiths (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        book_id TEXT NOT NULL,
+        hadith_number INTEGER,
+        arabic TEXT NOT NULL,
+        english TEXT NOT NULL,
+        search_arabic TEXT NOT NULL,
+        search_english TEXT NOT NULL,
+        grades TEXT NOT NULL,
+        FOREIGN KEY(book_id) REFERENCES hadith_books(book_id)
+      );
+    ''');
+
+    await db.execute('''
+      CREATE TABLE hadith_translations (
+        text_hash TEXT PRIMARY KEY,
+        source_text TEXT NOT NULL,
+        translated_text TEXT NOT NULL,
+        target_lang TEXT NOT NULL,
+        created_at INTEGER NOT NULL
+      );
+    ''');
+
+    await db.execute('CREATE INDEX idx_prayer_cache_key ON prayer_times_cache(cache_key);');
+    await db.execute('CREATE INDEX idx_bookmarks_surah ON bookmarks(surah_number);');
+    await db.execute('CREATE INDEX idx_monthly_date ON monthly_prayer_cache(year, month);');
+    await db.execute('CREATE INDEX idx_prayer_tracker_date ON prayer_tracker(date);');
+    await db.execute('CREATE INDEX idx_extra_trans_lookup ON extra_translations(edition_id, surah_number);');
+    await db.execute('CREATE INDEX idx_hadiths_book ON hadiths(book_id);');
+
     print('Reading Surahs asset...');
     final surahsFile = File('tool/seed_data/surahs.json');
     final List<dynamic> surahs = jsonDecode(await surahsFile.readAsString());
@@ -197,6 +269,8 @@ Future<void> main() async {
     ''');
 
     print('Optimizing SQLite storage...');
+    await db.execute('PRAGMA user_version = 13;');
+    await db.execute('PRAGMA journal_mode=DELETE;');
     await db.execute('PRAGMA optimize;');
     await db.execute('VACUUM;');
 

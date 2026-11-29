@@ -626,8 +626,9 @@ class _HadithScreenState extends State<HadithScreen> {
               ),
               StatefulBuilder(
                 builder: (context, setModalState) {
-                  final List<String> current =
-                      widget.storage.getStringList('hadith_bookmarks') ?? [];
+                  final List<String> current = List<String>.from(
+                    widget.storage.getStringList('hadith_bookmarks') ?? [],
+                  );
                   final bookId = h['_bookId'] ?? _selectedBook.id;
                   final book = (bookId != _selectedBook.id)
                       ? hadithBooks.firstWhere(
@@ -635,6 +636,16 @@ class _HadithScreenState extends State<HadithScreen> {
                           orElse: () => _selectedBook,
                         )
                       : _selectedBook;
+                  final hadithNumStr = h['number']?.toString() ?? '';
+                  bool matchesBookmark(String raw) {
+                    try {
+                      final m = jsonDecode(raw) as Map<String, dynamic>;
+                      return (m['bookId']?.toString() ?? '') == bookId.toString() &&
+                          (m['number']?.toString() ?? '') == hadithNumStr;
+                    } catch (_) {
+                      return false;
+                    }
+                  }
                   final data = jsonEncode({
                     'bookId': bookId,
                     'book': book.nameEn,
@@ -642,7 +653,7 @@ class _HadithScreenState extends State<HadithScreen> {
                     'number': h['number'],
                     'text': _displayLang == 'ara' ? h['arabic'] : h['english'],
                   });
-                  final isSaved = current.contains(data);
+                  final isSaved = current.any(matchesBookmark);
 
                   return ListTile(
                     leading: Icon(
@@ -665,8 +676,9 @@ class _HadithScreenState extends State<HadithScreen> {
                     ),
                     onTap: () async {
                       if (isSaved) {
-                        current.remove(data);
+                        current.removeWhere(matchesBookmark);
                       } else {
+                        current.removeWhere(matchesBookmark);
                         current.add(data);
                       }
                       await widget.storage.setStringList(

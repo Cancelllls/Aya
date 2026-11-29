@@ -82,26 +82,24 @@ extension SettingsAudioSection on _SettingsScreenState {
                   value: _continuousPlay,
                   onChanged: _toggleContinuousPlay,
                 ),
-                if (_continuousPlay) ...[
-                  Divider(
-                    height: 1,
-                    color: Theme.of(context).dividerColor.withValues(alpha: 0.1),
+                Divider(
+                  height: 1,
+                  color: Theme.of(context).dividerColor.withValues(alpha: 0.1),
+                ),
+                SwitchListTile(
+                  secondary: Icon(Icons.border_clear_outlined, color: primary),
+                  title: Text(
+                    isAr ? "إخفاء حدود القراءة المتواصلة" : "Hide Continuous Mode Borders",
                   ),
-                  SwitchListTile(
-                    secondary: Icon(Icons.border_clear_outlined, color: primary),
-                    title: Text(
-                      isAr ? "إخفاء حدود القراءة المتواصلة" : "Hide Continuous Mode Borders",
-                    ),
-                    subtitle: Text(
-                      isAr
-                          ? "إزالة الحواف والظلال لتصبح الصفحات متصلة تماماً"
-                          : "Remove section borders and shadows for seamless reading",
-                    ),
-                    activeColor: primary,
-                    value: _hideContinuousBorders,
-                    onChanged: _toggleHideContinuousBorders,
+                  subtitle: Text(
+                    isAr
+                        ? "إزالة الحواف والظلال لتصبح الصفحات متصلة تماماً"
+                        : "Remove section borders and shadows for seamless reading",
                   ),
-                ],
+                  activeColor: primary,
+                  value: _hideContinuousBorders,
+                  onChanged: _toggleHideContinuousBorders,
+                ),
                 Divider(
                   height: 1,
                   color: Theme.of(context).dividerColor.withValues(alpha: 0.1),

@@ -157,9 +157,14 @@ class AudioManager {
   }
 
   void _refreshActiveReciter() {
-    final id =
-        _storage?.getString('default_reciter', defaultValue: 'ar.alafasy') ??
-        'ar.alafasy';
+    final script =
+        _storage?.getString('quran_script_type', defaultValue: 'hafs') ??
+        'hafs';
+    final perScript = _storage?.getString('default_reciter_$script') ?? '';
+    final id = perScript.isNotEmpty
+        ? perScript
+        : (_storage?.getString('default_reciter', defaultValue: 'ar.alafasy') ??
+              'ar.alafasy');
     _activeReciterId = id;
     final resolved = RecitersCacheService.resolveCachedReciterName(
       id,
@@ -360,9 +365,46 @@ class AudioManager {
         _playNextAyahInSequence();
       } else {
         _isPerAyahSequenceMode = false;
-        stop();
+        final continuous =
+            _storage?.getBool('setting_continuous_play', defaultValue: true) ??
+            true;
+        if (continuous && _surahNum >= 1 && _surahNum < 114) {
+          unawaited(_advanceToNextSurah());
+        } else {
+          stop();
+        }
       }
     });
+  }
+
+  Future<void> _advanceToNextSurah() async {
+    final nextNum = _surahNum + 1;
+    if (nextNum < 1 || nextNum > allOfflineSurahs.length) {
+      stop();
+      return;
+    }
+    final nextSurah = allOfflineSurahs[nextNum - 1];
+    final nextName = TranslationService.isArabic
+        ? nextSurah.name
+        : nextSurah.englishName;
+    _refreshActiveReciter();
+    final reciter = _activeReciterId;
+
+    if (QdcAudioService.getQdcReciterId(reciter) != null ||
+        reciter.startsWith('mp3quran_server_') ||
+        await QuranDownloadService.instance.isSurahDownloaded(nextNum, reciter)) {
+      playSurahWithSync(nextNum, nextName, initialAyahNum: 1);
+      return;
+    }
+
+    try {
+      final ayahs = await ApiService.fetchSurahDetails(nextNum);
+      if (ayahs.isNotEmpty) {
+        playSurah(nextNum, nextName, ayahs);
+        return;
+      }
+    } catch (_) {}
+    stop();
   }
 
   Future<void> _playNextAyahInSequence() async {
@@ -424,10 +466,20 @@ class AudioManager {
   }
 
   void seekToAyahInSplitMode(int targetAyahNum) {
-    if (isTimestampSyncMode && _currentTimestamps != null) {
+    if (isTimestampSyncMode && _currentTimestamps != null && _surahNum > 0) {
       if (_currentTimestamps!.containsKey(targetAyahNum)) {
         int startMs = _currentTimestamps![targetAyahNum]![0];
         seekTo(Duration(milliseconds: startMs));
+        _setSurahPlayState(
+          surahNum: _surahNum,
+          ayahNum: targetAyahNum,
+          isPlaying: playState.value.isPlaying,
+          title: _surahName,
+          subtitle: TranslationService.isArabic
+              ? 'الآية $targetAyahNum'
+              : 'Ayah $targetAyahNum',
+        );
+        _handleAutoBookmark(targetAyahNum);
       }
     }
   }
@@ -745,12 +797,22 @@ class AudioManager {
   void _handleAutoBookmark(int ayahNum) {
     final autoBookmark =
         _storage?.getBool('setting_auto_bookmark', defaultValue: true) ?? true;
-    if (autoBookmark) {
+    if (autoBookmark && _surahNum > 0 && ayahNum > 0) {
       _autoBookmarkTimer?.cancel();
       final sNum = _surahNum;
       final sName = _surahName;
+      final reciter = _activeReciterId;
+      // Save audio/reading resume point without overwriting manual user bookmarks.
       _autoBookmarkTimer = Timer(const Duration(milliseconds: 1500), () {
-        _storage?.addBookmark(sNum, sName, ayahNum);
+        unawaited(_storage?.saveLastReadPosition(sNum, ayahNum));
+        unawaited(
+          _storage?.saveLastAudioPosition(
+            surahNum: sNum,
+            ayahNum: ayahNum,
+            reciter: reciter,
+            surahName: sName,
+          ),
+        );
       });
     }
   }

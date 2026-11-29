@@ -88,7 +88,15 @@ extension SettingsBackupSection on _SettingsScreenState {
                       final data =
                           jsonDecode(content) as Map<String, dynamic>;
                       final count = await BackupService.importData(data);
+                      TranslationService.setLanguage(
+                        widget.storage.getString('lang_code', defaultValue: 'ar'),
+                      );
+                      await _rescheduleAlarms();
+                      await NotificationService().scheduleDailyReminders(
+                        widget.storage,
+                      );
                       if (mounted) {
+                        widget.onThemeChanged();
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
                             content: Text(
@@ -245,7 +253,9 @@ extension SettingsBackupSection on _SettingsScreenState {
               ),
             );
             if (confirm == true) {
+              await NotificationService().cancelAllNotifications();
               await widget.storage.clearAll();
+              TranslationService.setLanguage('ar');
               if (mounted) {
                 widget.onThemeChanged();
                 Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);

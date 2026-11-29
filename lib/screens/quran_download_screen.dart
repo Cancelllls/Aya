@@ -26,10 +26,17 @@ class _QuranDownloadScreenState extends State<QuranDownloadScreen> {
   @override
   void initState() {
     super.initState();
-    _reciter = widget.storage.getString(
-      'default_reciter',
-      defaultValue: 'ar.alafasy',
+    final script = widget.storage.getString(
+      'quran_script_type',
+      defaultValue: 'hafs',
     );
+    final perScript = widget.storage.getString('default_reciter_$script');
+    _reciter = perScript.isNotEmpty
+        ? perScript
+        : widget.storage.getString(
+            'default_reciter',
+            defaultValue: 'ar.alafasy',
+          );
     _loadReciterLabel();
     _loadSurahList();
     QuranDownloadService.instance.initStates(_reciter);
@@ -381,8 +388,16 @@ class _QuranDownloadScreenState extends State<QuranDownloadScreen> {
                                       onReciterChanged: (id) {
                                         _reciter = id;
                                         setState(() {});
+                                        final script = widget.storage.getString(
+                                          'quran_script_type',
+                                          defaultValue: 'hafs',
+                                        );
                                         widget.storage.setString(
                                           'default_reciter',
+                                          id,
+                                        );
+                                        widget.storage.setString(
+                                          'default_reciter_$script',
                                           id,
                                         );
                                         _loadReciterLabel();
@@ -669,6 +684,21 @@ class _QuranDownloadScreenState extends State<QuranDownloadScreen> {
                 QuranDownloadService.instance.cancelDownload(surahNum),
           ),
         ],
+      );
+    } else if (state.status == DownloadStatus.error) {
+      return IconButton(
+        tooltip: state.error.isNotEmpty
+            ? state.error
+            : (TranslationService.isArabic ? 'فشل التحميل — أعد المحاولة' : 'Download failed — retry'),
+        icon: const Icon(Icons.error_outline, color: Colors.redAccent),
+        onPressed: () {
+          if (state.error.isNotEmpty) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(state.error)),
+            );
+          }
+          QuranDownloadService.instance.downloadSurah(surahNum, _reciter);
+        },
       );
     } else {
       return IconButton(

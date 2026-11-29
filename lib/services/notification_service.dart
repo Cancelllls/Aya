@@ -432,6 +432,15 @@ class NotificationService {
     } catch (_) {}
   }
 
+  Future<void> cancelAllNotifications() async {
+    try {
+      await _notificationsPlugin.cancelAll();
+    } catch (_) {}
+    try {
+      await AdhanNativeController.instance.cancelAllAlarms();
+    } catch (_) {}
+  }
+
   Future<void> schedulePrayerAlarms(
     PrayerTimeData prayerData,
     StorageService storage,

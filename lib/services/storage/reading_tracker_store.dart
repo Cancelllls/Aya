@@ -46,6 +46,18 @@ class ReadingTrackerStore {
   }
 
   // ── Last Audio Position ────────────────────────────────────
+  Future<void> saveLastAudioPosition({
+    required int surahNum,
+    required int ayahNum,
+    required String reciter,
+    required String surahName,
+  }) async {
+    await _prefs.setInt('last_audio_surah', surahNum);
+    await _prefs.setInt('last_audio_ayah', ayahNum);
+    await _prefs.setString('last_audio_reciter', reciter);
+    await _prefs.setString('last_audio_surah_name', surahName);
+  }
+
   Future<void> saveLastAudioTimestamp(int positionMs) async {
     await _prefs.setInt('last_audio_timestamp_ms', positionMs);
   }

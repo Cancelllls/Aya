@@ -25,21 +25,30 @@ class _BookmarksScreenState extends State<BookmarksScreen> {
     _loadBookmarks();
   }
 
+  static String _hadithKey(Map<String, dynamic> b) {
+    final bookId = b['bookId']?.toString() ?? '';
+    final number = b['number']?.toString() ?? '';
+    if (bookId.isNotEmpty && number.isNotEmpty) return '$bookId:$number';
+    return jsonEncode(b);
+  }
+
   Future<void> _loadBookmarks() async {
     final quran = await widget.storage.getBookmarks();
     final List<String> hadithStrings =
         widget.storage.getStringList('hadith_bookmarks') ?? [];
 
-    final hadith = hadithStrings
-        .map((str) {
-          try {
-            return jsonDecode(str) as Map<String, dynamic>;
-          } catch (e) {
-            return <String, dynamic>{};
-          }
-        })
-        .where((element) => element.isNotEmpty)
-        .toList();
+    final seenKeys = <String>{};
+    final hadith = <Map<String, dynamic>>[];
+    for (final str in hadithStrings) {
+      try {
+        final decoded = jsonDecode(str) as Map<String, dynamic>;
+        if (decoded.isEmpty) continue;
+        final key = _hadithKey(decoded);
+        if (seenKeys.add(key)) {
+          hadith.add(decoded);
+        }
+      } catch (_) {}
+    }
 
     if (mounted) {
       setState(() {
@@ -57,9 +66,16 @@ class _BookmarksScreenState extends State<BookmarksScreen> {
 
   void _removeHadithBookmark(Map<String, dynamic> b) async {
     final List<String> current =
-        widget.storage.getStringList('hadith_bookmarks') ?? [];
-    final data = jsonEncode(b);
-    current.remove(data);
+        List<String>.from(widget.storage.getStringList('hadith_bookmarks') ?? []);
+    final targetKey = _hadithKey(b);
+    current.removeWhere((str) {
+      try {
+        final decoded = jsonDecode(str) as Map<String, dynamic>;
+        return _hadithKey(decoded) == targetKey;
+      } catch (_) {
+        return false;
+      }
+    });
     await widget.storage.setStringList('hadith_bookmarks', current);
     await _loadBookmarks();
   }

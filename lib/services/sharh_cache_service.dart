@@ -1,11 +1,14 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
 /// Offline cache service for Dorar hadith sharh explanations fetched from CDN.
 class SharhCacheService {
+  static Map<String, dynamic>? _memoryCache;
+
   final void Function(String message) onLog;
 
   SharhCacheService({this.onLog = _defaultLog});
@@ -18,19 +21,27 @@ class SharhCacheService {
   }
 
   Future<Map<String, dynamic>> _loadCache() async {
+    if (_memoryCache != null) return _memoryCache!;
     final file = await _cacheFile();
     if (await file.exists()) {
       try {
-        return jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+        final raw = await file.readAsString();
+        _memoryCache = await Isolate.run(
+          () => jsonDecode(raw) as Map<String, dynamic>,
+        );
+        return _memoryCache!;
       } catch (_) {}
     }
-    return {};
+    _memoryCache = {};
+    return _memoryCache!;
   }
 
   Future<void> _saveCache(Map<String, dynamic> cache) async {
+    _memoryCache = cache;
     final file = await _cacheFile();
     final tmp = File('${file.path}.tmp');
-    await tmp.writeAsString(jsonEncode(cache));
+    final encoded = await Isolate.run(() => jsonEncode(cache));
+    await tmp.writeAsString(encoded);
     await tmp.rename(file.path);
   }
 

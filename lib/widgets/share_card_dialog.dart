@@ -85,7 +85,10 @@ class _ShareCardDialogState extends State<ShareCardDialog> {
         return;
       }
 
-      final image = await boundary.toImage(pixelRatio: 3.0);
+      final maxRatio = boundary.size.height > 0
+          ? (4096.0 / boundary.size.height).clamp(1.0, 2.5)
+          : 2.5;
+      final image = await boundary.toImage(pixelRatio: maxRatio);
       final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
       if (byteData == null) {
         setState(() => _isExporting = false);
@@ -203,14 +206,19 @@ class _ShareCardDialogState extends State<ShareCardDialog> {
                           children: [
                             Icon(Icons.star, color: _accentColor, size: 14),
                             const SizedBox(width: 8),
-                            Text(
-                              widget.categoryOrSource.isNotEmpty
-                                  ? widget.categoryOrSource
-                                  : widget.title,
-                              style: TextStyle(
-                                color: _accentColor,
-                                fontSize: 13,
-                                fontWeight: FontWeight.bold,
+                            Flexible(
+                              child: Text(
+                                widget.categoryOrSource.isNotEmpty
+                                    ? widget.categoryOrSource
+                                    : widget.title,
+                                textAlign: TextAlign.center,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: _accentColor,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
                             ),
                             const SizedBox(width: 8),
@@ -220,17 +228,26 @@ class _ShareCardDialogState extends State<ShareCardDialog> {
                         const SizedBox(height: 16),
 
                         // Main Text (Arabic / Dhikr / Hadith)
-                        Text(
-                          widget.mainText,
-                          textAlign: TextAlign.center,
-                          textDirection: TextDirection.rtl,
-                          style: TextStyle(
-                            fontFamily: 'Amiri',
-                            fontSize: 20,
-                            height: 1.8,
-                            fontWeight: FontWeight.bold,
-                            color: _textColor,
-                          ),
+                        Builder(
+                          builder: (_) {
+                            final isRtlMain = RegExp(
+                              r'[\u0600-\u06FF]',
+                            ).hasMatch(widget.mainText);
+                            return Text(
+                              widget.mainText,
+                              textAlign: TextAlign.center,
+                              textDirection: isRtlMain
+                                  ? TextDirection.rtl
+                                  : TextDirection.ltr,
+                              style: TextStyle(
+                                fontFamily: isRtlMain ? 'Amiri' : null,
+                                fontSize: isRtlMain ? 20 : 16,
+                                height: isRtlMain ? 1.8 : 1.5,
+                                fontWeight: FontWeight.bold,
+                                color: _textColor,
+                              ),
+                            );
+                          },
                         ),
 
                         // Translation text (if available)
@@ -242,15 +259,28 @@ class _ShareCardDialogState extends State<ShareCardDialog> {
                             thickness: 1,
                           ),
                           const SizedBox(height: 10),
-                          Text(
-                            widget.translationText!,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 13,
-                              height: 1.5,
-                              fontStyle: FontStyle.italic,
-                              color: _subtitleColor,
-                            ),
+                          Builder(
+                            builder: (_) {
+                              final isRtlTrans = RegExp(
+                                r'[\u0600-\u06FF]',
+                              ).hasMatch(widget.translationText!);
+                              return Text(
+                                widget.translationText!,
+                                textAlign: TextAlign.center,
+                                textDirection: isRtlTrans
+                                    ? TextDirection.rtl
+                                    : TextDirection.ltr,
+                                style: TextStyle(
+                                  fontFamily: isRtlTrans ? 'Amiri' : null,
+                                  fontSize: 13,
+                                  height: 1.5,
+                                  fontStyle: isRtlTrans
+                                      ? FontStyle.normal
+                                      : FontStyle.italic,
+                                  color: _subtitleColor,
+                                ),
+                              );
+                            },
                           ),
                         ],
 

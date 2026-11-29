@@ -162,6 +162,33 @@ void main() {
         );
         expect(ftsResults.isNotEmpty, isTrue);
         expect(ftsResults.first['snip'].toString().contains('<mark>المستقيم</mark>'), isTrue);
+
+        final version = Sqflite.firstIntValue(
+          await db.rawQuery('PRAGMA user_version'),
+        );
+        expect(version, 13);
+
+        // Verify Uthmani orthographic normalization hits previously failing queries
+        for (final query in [
+          'العالمين',
+          'الصراط المستقيم',
+          'الصلاة',
+          'ابراهيم',
+          'الرحمن',
+          'السماوات',
+          'يا',
+        ]) {
+          final clean = stripTashkeel(query);
+          final res = await db.rawQuery(
+            'SELECT COUNT(*) FROM ayahs_fts WHERE ayahs_fts MATCH ?',
+            ['"$clean"'],
+          );
+          expect(
+            Sqflite.firstIntValue(res),
+            greaterThan(0),
+            reason: 'Expected Uthmani FTS match for "$query" -> "$clean"',
+          );
+        }
       } finally {
         await db.close();
       }
